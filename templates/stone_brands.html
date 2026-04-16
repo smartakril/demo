@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-title">🪨 Справочник камня</div>
+
+<div class="card">
+<div class="card-title">Бренды по типу материала</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+  {% for mt in ['акрил','кварц'] %}
+  <div>
+    <h3 style="color:#1f3864;margin-bottom:8px">{{ mt|capitalize }}</h3>
+    {% for b in brands if b.material_type==mt %}
+    <div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #f0f0f0">
+      <b>{{ b.name }}</b>
+      <form method="POST" action="/stone_brands/{{ b.id }}/delete" onsubmit="return confirm('Удалить бренд {{ b.name }} и все его артикулы?')" style="margin-left:auto">
+        <button class="btn btn-d btn-sm" style="padding:2px 8px;font-size:11px">✕</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+<form method="POST" action="/stone_brands/add" style="margin-top:14px;display:flex;gap:8px;align-items:flex-end">
+  <div class="fg" style="margin:0"><label style="font-size:12px">Тип</label>
+    <select name="material_type"><option value="акрил">Акрил</option><option value="кварц">Кварц</option></select>
+  </div>
+  <div class="fg" style="margin:0;flex:1"><label style="font-size:12px">Название бренда</label>
+    <input name="name" required placeholder="Новый бренд...">
+  </div>
+  <button type="submit" class="btn btn-p">+ Добавить бренд</button>
+</form>
+</div>
+
+<div class="card">
+<div class="card-title">Артикулы камня</div>
+{% if articles %}
+<table style="font-size:13px;margin-bottom:12px">
+<thead><tr><th>Артикул</th><th>Бренд</th><th>Тип</th><th></th></tr></thead>
+<tbody>
+{% for a in articles %}
+<tr>
+  <td><b>{{ a.article }}</b></td>
+  <td>{{ a.brand_name or '—' }}</td>
+  <td>{{ a.material_type or '—' }}</td>
+  <td><form method="POST" action="/stone_articles/{{ a.id }}/delete" onsubmit="return confirm('Удалить?')"><button class="btn btn-d btn-sm" style="padding:2px 8px;font-size:11px">✕</button></form></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p style="color:#888;font-size:13px;margin-bottom:12px">Артикулов пока нет. Добавьте ниже.</p>
+{% endif %}
+<form method="POST" action="/stone_articles/add" style="display:flex;gap:8px;align-items:flex-end">
+  <div class="fg" style="margin:0"><label style="font-size:12px">Бренд</label>
+    <select name="brand_id">
+      {% for b in brands %}<option value="{{ b.id }}">{{ b.material_type|capitalize }}: {{ b.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="fg" style="margin:0;flex:1"><label style="font-size:12px">Артикул</label>
+    <input name="article" required placeholder="SSA340, IQ5001...">
+  </div>
+  <button type="submit" class="btn btn-p">+ Добавить артикул</button>
+</form>
+</div>
+{% endblock %}

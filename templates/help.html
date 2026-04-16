@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-title">📖 Инструкция по работе с системой</div>
+
+<div class="card" style="background:#e8f5e9;border:1px solid #c8e6c9">
+<b style="color:#375623">✅ Данные сохраняются автоматически</b> — каждое нажатие кнопки немедленно сохраняется в базу данных. Страницу не нужно "сохранять" вручную. Резервная копия отправляется на email ежедневно в 02:00.
+</div>
+
+<div class="card">
+<div class="card-title">📋 Порядок ведения заказа</div>
+<div style="counter-reset:step">
+{% for step, desc in [
+  ('Создать заказ', 'Нажмите «+ Новый заказ». Укажите номер, клиента, цену и дату сдачи.'),
+  ('Добавить материалы заказа', 'В карточке заказа добавьте что купили: артикул, листов, стоимость. При смене статуса на «В работе» материалы автоматически появятся на складе как приход.'),
+  ('Добавить элементы', 'Каждый элемент — это одно изделие (столешница, мойка и т.д.). Укажите сколько потрачено листов и остаток в мм. ЗП считается автоматически.'),
+  ('Добавить расходники', 'Клей, шлифбумага и т.д. Влияют на маржу.'),
+  ('Фиксировать оплаты', 'Добавляйте каждый платёж от клиента сразу как получили.'),
+  ('Поставить статус «Монтаж сделан»', 'После монтажа — меняете статус. ЗП работников считается с этого момента. Потраченный материал автоматически списывается со склада.'),
+  ('Закрыть заказ', 'Когда всё готово и оплачено. Статус «Закрыт».'),
+] %}
+<div style="display:flex;gap:12px;margin-bottom:12px;padding:10px;background:#f8f9ff;border-radius:8px">
+  <div style="background:#1f3864;color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:bold;flex-shrink:0">{{ loop.index }}</div>
+  <div><b>{{ step }}</b><br><span style="color:#666;font-size:13px">{{ desc }}</span></div>
+</div>
+{% endfor %}
+</div>
+</div>
+
+<div class="card">
+<div class="card-title">💰 Как считается зарплата</div>
+<table>
+<thead><tr><th>Роль</th><th>Акрил</th><th>Кварц</th></tr></thead>
+<tbody>
+<tr><td><b>Изготовитель</b></td><td>Ставка × листов (за вычетом остатка)</td><td>Ставка × м² (за вычетом остатка)</td></tr>
+<tr><td><b>Установщик</b></td><td>Ставка × листов</td><td>Ставка × м² (зависит от числа помощников)</td></tr>
+<tr><td><b>Помощники</b></td><td>Пул ÷ количество помощников</td><td>Ставка × м² × количество</td></tr>
+<tr><td><b>Замерщик</b></td><td colspan="2">Фиксированная ставка за выезд</td></tr>
+</tbody>
+</table>
+<div style="margin-top:12px;padding:10px;background:#fff3cd;border-radius:6px">
+  <b>⚠️ Важно:</b> ЗП считается с момента статуса <b>«Монтаж сделан»</b>, независимо от того, оплатил ли клиент заказ.
+  Изменение тарифов в настройках <b>не влияет</b> на уже рассчитанные элементы — ЗП зафиксирована в каждом элементе.
+</div>
+</div>
+
+<div class="card">
+<div class="card-title">🪨 Расчёт по материалу (остатки)</div>
+<p style="margin-bottom:10px;font-size:13px">ЗП считается только за реально потраченный материал:</p>
+<div style="background:#f0f7ff;padding:12px;border-radius:8px;font-family:monospace;font-size:13px">
+  Пример: потрачено 1.5л, остаток 500мм<br>
+  1.5л × 3680мм = 5520мм<br>
+  5520 − 500 = <b>5020мм = 1.36л</b><br>
+  ЗП изготовителя = 1.36 × 9000₽ = <b>12,277₽</b>
+</div>
+</div>
+
+<div class="card">
+<div class="card-title">📦 Бонусный фонд (новая формула)</div>
+<p style="color:#666;font-size:13px;margin-bottom:10px">Бонус = 5% от маржи завершённых заказов месяца (за вычетом штрафов).</p>
+<table>
+<thead><tr><th>Часть</th><th>%</th><th>Кому</th></tr></thead>
+<tbody>
+<tr><td>Мастер цеха</td><td><b>30%</b></td><td>Ильдар — фиксированно</td></tr>
+<tr><td>Поровну участникам</td><td><b>30%</b></td><td>Все кто участвовал в заказах месяца, поровну</td></tr>
+<tr><td>По заработку</td><td><b>40%</b></td><td>Сдельным работникам пропорционально их ЗП за месяц</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="card">
+<div class="card-title">📊 Страница работника (без пароля)</div>
+<p style="font-size:13px;color:#666;margin-bottom:10px">Каждый работник может посмотреть свою зарплату по ссылке:</p>
+<div style="background:#f0f0f0;padding:10px;border-radius:6px;font-family:monospace">
+  https://ваш-сайт.railway.app/worker/ИмяРаботника
+</div>
+<p style="font-size:13px;color:#666;margin-top:8px">Там видно: за какой заказ, какая роль, сколько материала, итоговая ЗП и история выплат.</p>
+</div>
+
+<div class="card">
+<div class="card-title">🔒 Как обновить систему без потери данных</div>
+<ol style="padding-left:20px;line-height:2">
+  <li>В настройках нажмите <b>«Скачать резервную копию»</b> — сохраните файл .db</li>
+  <li>Распакуйте новый архив приложения</li>
+  <li>Скопируйте файлы в папку репозитория (замените старые)</li>
+  <li>Файл <b>stone.db НЕ трогайте</b> — он содержит все ваши данные</li>
+  <li>GitHub Desktop → Commit → Push → Railway задеплоит автоматически</li>
+  <li>Данные сохранятся, новые таблицы добавятся автоматически</li>
+</ol>
+</div>
+
+<div class="card">
+<div class="card-title">❓ Часто задаваемые вопросы</div>
+<details style="margin-bottom:8px"><summary style="cursor:pointer;font-weight:bold">Почему ЗП не поменялась после изменения тарифа?</summary>
+<p style="margin-top:6px;color:#666;font-size:13px">ЗП фиксируется в момент добавления элемента и не пересчитывается при изменении тарифов. Это сделано намеренно — чтобы тарифы не влияли на уже выполненные заказы. Чтобы пересчитать — откройте элемент, нажмите ✏️ и сохраните заново.</p>
+</details>
+<details style="margin-bottom:8px"><summary style="cursor:pointer;font-weight:bold">Можно ли удалить заказ?</summary>
+<p style="margin-top:6px;color:#666;font-size:13px">Да. В карточке заказа кнопка «🗑 Удалить» с подтверждением. Удаляет заказ и все связанные данные (элементы, оплаты, материалы).</p>
+</details>
+<details style="margin-bottom:8px"><summary style="cursor:pointer;font-weight:bold">Как считается остаток на складе?</summary>
+<p style="margin-top:6px;color:#666;font-size:13px">Автоматически: при статусе «В работе» — материал приходует на склад, при «Монтаж сделан/Закрыт» — потраченное списывается. Остаток со склада нужно подтвердить вручную в карточке заказа.</p>
+</details>
+</div>
+{% endblock %}

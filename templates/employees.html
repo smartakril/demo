@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-title">👥 Сотрудники</div>
+
+<div class="card">
+<table>
+<thead><tr><th>Имя</th><th>Должность</th><th>Тип ЗП</th><th>Оклад ₽</th><th>Телефон</th><th>Статус</th><th>Ссылка</th><th></th></tr></thead>
+<tbody>
+{% for e in employees %}
+<tr {% if e.status=='архив' %}style="opacity:.5"{% endif %}>
+  <td><b>{{ e.name }}</b></td>
+  <td>{{ e.role or '—' }}</td>
+  <td>{{ e.salary_type }}</td>
+  <td>{{ "{:,.0f}".format(e.base_salary or 0) if e.base_salary else '—' }}</td>
+  <td>{{ e.phone or '—' }}</td>
+  <td>{% if e.status=='активен' %}<span class="badge bc">Активен</span>{% else %}<span class="badge bx">Архив</span>{% endif %}</td>
+  <td><a href="/worker/{{ e.name }}" target="_blank" style="color:#2e75b6;font-size:12px">📊 Моя зарплата</a></td>
+  <td style="display:flex;gap:6px">
+    <button onclick="showEdit({{ e.id }},'{{ e.name }}','{{ e.role or '' }}','{{ e.salary_type }}',{{ e.base_salary or 0 }},'{{ e.phone or '' }}')" class="btn btn-w btn-sm">✏️</button>
+    <form method="POST" action="/employees/{{ e.id }}/toggle">
+      <button class="btn btn-sm {% if e.status=='активен' %}btn-d{% else %}btn-s{% endif %}">
+        {% if e.status=='активен' %}В архив{% else %}Вернуть{% endif %}
+      </button>
+    </form>
+  </td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+
+<div class="card">
+<div class="card-title">➕ Добавить сотрудника</div>
+<form method="POST" action="/employees/add">
+<div class="fr fr5">
+  <div class="fg"><label>Имя *</label><input name="name" required placeholder="Иван"></div>
+  <div class="fg"><label>Должность</label><input name="role" placeholder="Изготовитель..."></div>
+  <div class="fg"><label>Тип ЗП</label>
+    <select name="salary_type">
+      <option value="сдельный">Сдельный</option>
+      <option value="оклад+сдельный">Оклад + сдельный</option>
+    </select>
+  </div>
+  <div class="fg"><label>Оклад ₽ (если есть)</label><input type="number" name="base_salary" placeholder="0" step="1000"></div>
+  <div class="fg"><label>Телефон</label><input name="phone" placeholder="+7 900..."></div>
+</div>
+<button type="submit" class="btn btn-p">➕ Добавить</button>
+</form>
+</div>
+
+<!-- Модалка редактирования -->
+<div id="edit-modal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center">
+<div style="background:#fff;border-radius:12px;padding:28px;width:420px;max-width:95%">
+  <h3 style="margin-bottom:16px;color:#1f3864">✏️ Редактировать сотрудника</h3>
+  <form method="POST" id="edit-form">
+    <div class="fg"><label>Имя *</label><input name="name" id="e-name" required></div>
+    <div class="fg"><label>Должность</label><input name="role" id="e-role"></div>
+    <div class="fg"><label>Тип ЗП</label>
+      <select name="salary_type" id="e-stype">
+        <option value="сдельный">Сдельный</option>
+        <option value="оклад+сдельный">Оклад + сдельный</option>
+      </select>
+    </div>
+    <div class="fg"><label>Оклад ₽/месяц</label>
+      <input type="number" name="base_salary" id="e-base" step="1000" placeholder="0">
+    </div>
+    <div class="fg"><label>Телефон</label><input name="phone" id="e-phone"></div>
+    <div style="display:flex;gap:10px;margin-top:14px">
+      <button type="submit" class="btn btn-p">💾 Сохранить</button>
+      <button type="button" onclick="document.getElementById('edit-modal').style.display='none'" class="btn" style="background:#eee;color:#333">Отмена</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<script>
+function showEdit(id,name,role,stype,base,phone){
+  document.getElementById('edit-form').action='/employees/'+id+'/edit';
+  document.getElementById('e-name').value=name;
+  document.getElementById('e-role').value=role;
+  document.getElementById('e-stype').value=stype;
+  document.getElementById('e-base').value=base||'';
+  document.getElementById('e-phone').value=phone||'';
+  document.getElementById('edit-modal').style.display='flex';
+}
+</script>
+{% endblock %}

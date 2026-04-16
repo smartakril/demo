@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-title">📦 Учёт материалов</div>
+
+<!-- Поиск -->
+<div class="card" style="padding:12px">
+<form method="GET" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+  <div class="fg" style="margin:0;flex:1;min-width:200px">
+    <label style="font-size:12px;color:#888">Поиск по артикулу</label>
+    <input name="q" value="{{ search or '' }}" placeholder="SSA340, IQ5001, Stonecs..." style="margin-top:2px">
+  </div>
+  <div class="fg" style="margin:0">
+    <label style="font-size:12px;color:#888">Тип движения</label>
+    <select name="type" style="margin-top:2px;width:140px">
+      <option value="">— Все —</option>
+      <option value="приход" {% if type_f=='приход' %}selected{% endif %}>📥 Приход</option>
+      <option value="расход" {% if type_f=='расход' %}selected{% endif %}>📤 Расход</option>
+    </select>
+  </div>
+  <button type="submit" class="btn btn-p">🔍 Найти</button>
+  {% if search or type_f %}
+  <a href="/materials" class="btn" style="background:#eee;color:#333">✕ Сбросить</a>
+  {% endif %}
+</form>
+</div>
+
+<div class="card">
+<div class="card-title">Остатки по артикулам</div>
+<table>
+<thead><tr><th>Артикул</th><th>Приход</th><th>Расход</th><th>Остаток</th><th>Закуплено на ₽</th></tr></thead>
+<tbody>
+{% for s in summary %}
+{% set total_inc_mm = (s.inc_f or 0)*3680 + (s.inc_mm or 0) %}
+{% set total_exp_mm = (s.exp_f or 0)*3680 + (s.exp_mm or 0) %}
+{% set inc_sheets = total_inc_mm // 3680 %}
+{% set inc_mm_rem = total_inc_mm % 3680 %}
+{% set exp_sheets = total_exp_mm // 3680 %}
+{% set exp_mm_rem = total_exp_mm % 3680 %}
+{% set bal_mm = total_inc_mm - total_exp_mm %}
+{% set bal_sheets = bal_mm // 3680 %}
+{% set bal_mm_rem = bal_mm % 3680 %}
+<tr>
+  <td><b>{{ s.article }}</b></td>
+  <td style="color:#375623">{{ inc_sheets }}л {% if inc_mm_rem %}+ {{ inc_mm_rem }}мм{% endif %}</td>
+  <td style="color:#c55a11">{{ exp_sheets }}л {% if exp_mm_rem %}+ {{ exp_mm_rem }}мм{% endif %}</td>
+  <td class="{% if bal_mm >= 0 %}money-positive{% else %}money-negative{% endif %}"><b>{{ bal_sheets }}л {% if bal_mm_rem %}+ {{ bal_mm_rem }}мм{% endif %}</b></td>
+  <td>{{ "{:,.0f}".format(s.cost or 0) }} ₽</td>
+</tr>
+{% else %}
+<tr><td colspan="5" style="text-align:center;color:#888;padding:20px">Движений пока нет</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+
+<div class="card">
+<div class="card-title">➕ Добавить движение</div>
+<form method="POST" action="/materials/add">
+  <div class="form-row form-row-4">
+    <div class="form-group"><label>Артикул / Название *</label><input name="article" required placeholder="SSA340, R112..."></div>
+    <div class="form-group"><label>Дата *</label><input type="date" name="move_date" value="{{ today }}" required></div>
+    <div class="form-group"><label>Тип</label>
+      <select name="move_type"><option value="приход">📥 Приход (купили)</option><option value="расход">📤 Расход (использовали)</option></select>
+    </div>
+    <div class="form-group"><label>Цена за лист ₽ (для прихода)</label><input type="number" name="price_per_sheet" placeholder="0" step="100"></div>
+  </div>
+  <div class="form-row form-row-4">
+    <div class="form-group">
+      <label>Листов целых</label>
+      <input type="number" name="sheets_full" placeholder="0" min="0" step="1">
+    </div>
+    <div class="form-group">
+      <label>Остаток в мм</label>
+      <input type="number" name="sheets_mm" placeholder="0" min="0" step="1">
+      <small style="color:#888;font-size:11px">Лист = {{ 3680 }} мм</small>
+    </div>
+    <div class="form-group"><label>Поставщик / Заказ</label><input name="supplier" placeholder="Поставщик или A-001"></div>
+    <div class="form-group"><label>Комментарий</label><input name="comment" placeholder="Примечание"></div>
+  </div>
+  <button type="submit" class="btn btn-primary">💾 Сохранить</button>
+</form>
+</div>
+
+<div class="card">
+<div class="card-title">История движений</div>
+<table>
+<thead><tr><th>Дата</th><th>Тип</th><th>Артикул</th><th>Кол-во</th><th>Цена/лист ₽</th><th>Сумма ₽</th><th>Поставщик</th><th>Комментарий</th><th></th></tr></thead>
+<tbody>
+{% for m in moves %}
+{% set total_mm = (m.sheets_full or 0)*3680 + (m.sheets_mm or 0) %}
+{% set sheets_disp = (m.sheets_full or 0)|string + 'л' %}
+{% if m.sheets_mm %} {% set sheets_disp = sheets_disp + '+' + m.sheets_mm|string + 'мм' %} {% endif %}
+<tr>
+  <td>{{ m.move_date }}</td>
+  <td>{% if m.move_type=='приход' %}<span class="badge badge-closed">📥 Приход</span>
+      {% else %}<span class="badge badge-work">📤 Расход</span>{% endif %}</td>
+  <td><b>{{ m.article }}</b></td>
+  <td>{{ m.sheets_full or 0 }}л {% if m.sheets_mm %}+ {{ m.sheets_mm }}мм{% endif %}</td>
+  <td>{{ "{:,.0f}".format(m.price_per_sheet or 0) }}</td>
+  <td class="money">{{ "{:,.0f}".format(total_mm*(m.price_per_sheet or 0)/3680) }} ₽</td>
+  <td>{{ m.supplier or '—' }}</td>
+  <td>{{ m.comment or '' }}</td>
+  <td><form method="POST" action="/materials/{{ m.id }}/delete" onsubmit="return confirm('Удалить запись?')">
+    <button class="btn btn-danger btn-sm">✕</button></form></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endblock %}

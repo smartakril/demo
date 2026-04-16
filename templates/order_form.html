@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="sh">
+  <div class="page-title">{% if edit %}✏️ Редактировать заказ{% else %}➕ Новый заказ{% endif %}</div>
+  <a href="/orders" class="btn" style="background:#eee;color:#333">← Назад</a>
+</div>
+{% if error %}<div class="alert alert-d">{{ error }}</div>{% endif %}
+<div class="card">
+<form method="POST">
+  <div class="fr fr3">
+    <div class="fg"><label>№ Заказа *</label>
+      <input name="number" value="{{ form.number or '' }}" required placeholder="A-001"
+             {% if edit %}readonly style="background:#f0f0f0;font-weight:bold;color:#555"{% endif %}>
+    </div>
+    <div class="fg"><label>Дата создания *</label>
+      <input type="date" name="created_date" value="{{ form.created_date or today }}" required>
+    </div>
+    <div class="fg"><label>Дата сдачи (план)</label>
+      <input type="date" name="agreed_date" value="{{ form.agreed_date or '' }}">
+    </div>
+    <div class="fg"><label>Дата монтажа (факт)</label>
+      <input type="date" name="montage_date" value="{{ form.montage_date or '' }}">
+    </div>
+  </div>
+  <div class="fr fr3">
+    <div class="fg"><label>Клиент *</label>
+      <input name="client" value="{{ form.client or '' }}" required placeholder="Иванов Иван">
+    </div>
+    <div class="fg"><label>Телефон</label>
+      <input name="phone" value="{{ form.phone or '' }}" placeholder="+7 900 000 0000">
+    </div>
+    <div class="fg"><label>Статус</label>
+      <select name="status">
+        {% for s in statuses %}
+        <option value="{{ s }}" {% if (form.status or 'Предоплата внесена') == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="fr fr2">
+    <div class="fg"><label>Адрес объекта</label>
+      <input name="address" value="{{ form.address or '' }}" placeholder="г. Казань, ул. Пушкина, д. 10">
+    </div>
+    <div class="fg">
+      <label>💰 Цена для клиента ₽</label>
+      <input type="number" name="price_total" value="{{ (form.price_total or 0)|int if form.price_total else '' }}"
+             placeholder="0" step="100"
+             style="font-size:18px;font-weight:bold;border:2px solid #2e75b6;padding:10px">
+    </div>
+  </div>
+  <div class="fg"><label>Комментарий</label>
+    <textarea name="comment" placeholder="Заметки по заказу, пожелания клиента...">{{ form.comment or '' }}</textarea>
+  </div>
+  <div style="display:flex;gap:10px;margin-top:4px">
+    <button type="submit" class="btn btn-p">💾 Сохранить</button>
+    <a href="/orders" class="btn" style="background:#eee;color:#333">Отмена</a>
+  </div>
+</form>
+</div>
+{% endblock %}

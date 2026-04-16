@@ -1,0 +1,726 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- СТАТУС — крупно наверху -->
+<div style="background:{% if order.status=='Закрыт' %}#d1e7dd{% elif order.status=='Монтаж сделан' %}#d1e7dd{% elif order.status=='В работе' %}#fff3cd{% elif order.status=='Материал получен' %}#e8f0fe{% elif order.status=='Отменён' %}#f8d7da{% else %}#e2e3e5{% endif %};padding:12px 20px;border-radius:10px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+  <div style="display:flex;align-items:center;gap:12px">
+    <span style="font-size:24px">{% if order.status=='Закрыт' %}✅{% elif order.status=='Монтаж сделан' %}🔨{% elif order.status=='В работе' %}⚙️{% elif order.status=='Материал получен' %}📦{% elif order.status=='Отменён' %}❌{% else %}📝{% endif %}</span>
+    <div>
+      <div style="font-size:12px;color:#666">Статус заказа</div>
+      <div style="font-size:20px;font-weight:bold">{{ order.status }}</div>
+    </div>
+  </div>
+  <form method="POST" action="/orders/{{ order.id }}" style="display:flex;gap:8px;align-items:center">
+    <input type="hidden" name="created_date" value="{{ order.created_date }}">
+    <input type="hidden" name="client" value="{{ order.client }}">
+    <input type="hidden" name="number" value="{{ order.number }}">
+    <input type="hidden" name="phone" value="{{ order.phone or '' }}">
+    <input type="hidden" name="address" value="{{ order.address or '' }}">
+    <input type="hidden" name="price_total" value="{{ order.price_total or 0 }}">
+    <input type="hidden" name="transport_cost" value="{{ order.transport_cost or 0 }}">
+    <input type="hidden" name="comment" value="{{ order.comment or '' }}">
+    <input type="hidden" name="agreed_date" value="{{ order.agreed_date or '' }}">
+    <input type="hidden" name="montage_date" value="{{ order.montage_date or '' }}">
+    <select name="status" style="font-size:15px;padding:8px 12px;border-radius:8px;border:2px solid #1f3864;font-weight:bold">
+      {% for s in ['Предоплата внесена','Материал получен','В работе','Монтаж сделан','Закрыт','Отменён'] %}
+      <option value="{{ s }}" {% if order.status==s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-p" style="font-size:14px;padding:8px 20px">Сменить ➜</button>
+  </form>
+</div>
+
+<div class="sh">
+  <div class="page-title">
+    {{ order.number }} — {{ order.client }}
+    {% set today_str = today %}
+    {% if order.agreed_date and order.agreed_date < today_str and order.status not in ('Закрыт','Отменён') %}
+    <span class="badge bx" style="font-size:13px">⚠️ Просрочка</span>
+    {% endif %}
+  </div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">
+    <a href="/orders/{{ order.id }}/print" class="btn btn-sm" style="background:#555;color:#fff" target="_blank">🖨️ Печать</a>
+    <button onclick="if(confirm('Удалить заказ {{ order.number }}? Это действие необратимо!')) document.getElementById('del-order').submit()" class="btn btn-d btn-sm">🗑 Удалить</button>
+    <form id="del-order" method="POST" action="/orders/{{ order.id }}/delete" style="display:none"></form>
+    <a href="/orders" class="btn btn-sm" style="background:#eee;color:#333">← Назад</a>
+  </div>
+</div>
+
+<!-- ФИНАНСОВЫЕ ПОКАЗАТЕЛИ -->
+<div class="stat-grid">
+  <div class="sc" style="border-top:4px solid #1f3864"><div class="v">{{ "{:,.0f}".format(total_price) }} ₽</div><div class="l">Цена клиента</div></div>
+  <div class="sc" style="border-top:4px solid #375623"><div class="v" style="color:#375623">{{ "{:,.0f}".format(total_paid) }} ₽</div><div class="l">Оплачено</div></div>
+  <div class="sc {% if total_price-total_paid>0 %}orange{% endif %}" style="border-top:4px solid #c55a11">
+    <div class="v">{{ "{:,.0f}".format(total_price-total_paid) }} ₽</div>
+    <div class="l">{% if total_price-total_paid<=0 %}✅ Оплачен{% else %}Долг{% endif %}</div>
+  </div>
+  <div class="sc" style="border-top:4px solid #888"><div class="v">{{ "{:,.0f}".format(total_mat) }} ₽</div><div class="l">Материал</div></div>
+  {% if delivery_cost > 0 %}<div class="sc" style="border-top:4px solid #e0a060"><div class="v">{{ "{:,.0f}".format(delivery_cost) }} ₽</div><div class="l">Доставка</div></div>{% endif %}
+  <div class="sc" style="border-top:4px solid #888"><div class="v">{{ "{:,.0f}".format(total_zp) }} ₽</div><div class="l">ЗП</div></div>
+  <div class="sc" style="border-top:4px solid #888"><div class="v">{{ "{:,.0f}".format(total_cons) }} ₽</div><div class="l">Расходники</div></div>
+  {% if total_extras > 0 %}<div class="sc" style="border-top:4px solid #888"><div class="v">{{ "{:,.0f}".format(total_extras) }} ₽</div><div class="l">Реставрация</div></div>{% endif %}
+
+  <div class="sc {% if margin>=0 %}green{% else %}red{% endif %}" style="border-top:4px solid {% if margin>=0 %}#375623{% else %}#c00{% endif %};border:2px solid {% if margin>=0 %}#375623{% else %}#c00{% endif %}">
+    <div style="font-size:11px;font-weight:bold;color:{% if margin>=0 %}#375623{% else %}#c00{% endif %};margin-bottom:2px">💰 ПРИБЫЛЬ С ЗАКАЗА</div>
+    <div class="v" style="font-size:26px;color:{% if margin>=0 %}#375623{% else %}#c00{% endif %}">{{ "{:,.0f}".format(margin) }} ₽</div>
+    <div class="l">{% if total_price>0 %}{{ "%.0f"|format(margin/total_price*100) }}% от цены{% endif %}</div>
+  </div>
+</div>
+
+<!-- КАЛЬКУЛЯТОР МАРЖИ (быстрый, без исполнителей) -->
+<div class="card" id="margin-calc" style="background:#f8f9ff;border:1px solid #deeaf1">
+<div class="card-title" style="cursor:pointer" onclick="document.getElementById('mc-body').style.display=document.getElementById('mc-body').style.display=='none'?'block':'none'">
+  🧮 Быстрый расчёт маржи <span style="font-weight:normal;font-size:12px;color:#888">(кликните чтобы открыть)</span>
+</div>
+<div id="mc-body" style="display:none">
+<p style="font-size:13px;color:#666;margin-bottom:12px">Введите данные — маржа считается без исполнителей. ЗП будет рассчитана примерно.</p>
+<div class="fr fr4">
+  <div class="fg"><label>Цена клиента ₽</label><input type="number" id="mc-price" value="{{ total_price|int }}" oninput="calcMargin()" style="font-size:16px"></div>
+  <div class="fg"><label>Материал ₽</label><input type="number" id="mc-mat" value="{{ total_mat|int }}" oninput="calcMargin()"></div>
+  <div class="fg"><label>Расходники ₽</label><input type="number" id="mc-cons" value="{{ total_cons|int }}" oninput="calcMargin()"></div>
+  <div class="fg"><label>Листов (кратно 0.25)</label>
+    <input type="number" id="mc-sheets" placeholder="0" step="0.25" oninput="calcMargin()" style="font-size:16px;border:2px solid #2e75b6">
+  </div>
+</div>
+<div class="fr fr4" style="margin-top:8px">
+  <div class="fg"><label>Ставка изгот. ₽/лист</label><input type="number" id="mc-rate" value="{{ S.acrylic_table_maker|int }}" oninput="calcMargin()"></div>
+  <div class="fg"><label>Ставка уст. ₽/лист</label><input type="number" id="mc-rate-inst" value="{{ S.acrylic_installer|int }}" oninput="calcMargin()"></div>
+  <div class="fg"><label>Ставка пом. ₽/лист</label><input type="number" id="mc-rate-help" value="{{ S.acrylic_helpers_pool|int }}" oninput="calcMargin()"></div>
+  <div class="fg"><label>Замер ₽ (1 выезд)</label><input type="number" id="mc-meas" value="{{ S.measurer_fee|int }}" oninput="calcMargin()"></div>
+</div>
+<div id="mc-result" style="padding:10px;background:#fff;border-radius:6px;font-size:14px"></div>
+</div>
+</div>
+
+<!-- ИНФОРМАЦИЯ + РЕДАКТИРОВАНИЕ -->
+<div class="card">
+  <div class="card-title" style="cursor:pointer" onclick="document.getElementById('order-edit-body').style.display=document.getElementById('order-edit-body').style.display=='none'?'block':'none'">
+    📋 Информация <span style="font-weight:normal;font-size:12px;color:#2e75b6;margin-left:8px">✏️ кликните для редактирования</span>
+  </div>
+  <div class="fr fr4" style="margin-bottom:6px">
+    <div><span style="color:#888">Дата:</span> <b>{{ order.created_date }}</b></div>
+    <div><span style="color:#888">Сдача:</span> <b>{{ order.agreed_date or '—' }}</b></div>
+    <div><span style="color:#888">Монтаж:</span> <b>{{ order.montage_date or order.montage_done_at or '—' }}</b></div>
+    <div><span style="color:#888">Тел:</span> <b>{{ order.phone or '—' }}</b></div>
+  </div>
+  {% if order.address %}<div style="color:#666;font-size:13px">📍 {{ order.address }}</div>{% endif %}
+  {% if order.comment %}<div style="margin-top:6px;padding:8px;background:#f8f9ff;border-radius:6px;white-space:pre-wrap;font-size:13px">{{ order.comment }}</div>{% endif %}
+  <div style="margin-top:8px">
+    <button onclick="copyShareLink()" class="btn btn-sm" style="background:#555;color:#fff;font-size:11px">📤 Ссылка для работников</button>
+    <span id="share-msg" style="color:#375623;font-size:12px;margin-left:8px;display:none">✅ Скопировано!</span>
+  </div>
+  <div id="order-edit-body" style="display:none;margin-top:14px;padding-top:14px;border-top:2px solid #deeaf1">
+  <form method="POST" action="/orders/{{ order.id }}">
+    <div class="fr fr4">
+      <div class="fg"><label>Дата создания</label><input type="date" name="created_date" value="{{ order.created_date }}" required></div>
+      <div class="fg"><label>Дата сдачи (план)</label><input type="date" name="agreed_date" value="{{ order.agreed_date or '' }}"></div>
+      <div class="fg"><label>Дата монтажа (факт)</label><input type="date" name="montage_date" value="{{ order.montage_date or '' }}"></div>
+      <div class="fg"><label>Статус</label>
+        <select name="status">{% for s in ['Предоплата внесена','Материал получен','В работе','Монтаж сделан','Закрыт','Отменён'] %}<option value="{{ s }}" {% if order.status==s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+      </div>
+    </div>
+    <div class="fr fr3">
+      <div class="fg"><label>Клиент</label><input name="client" value="{{ order.client }}" required></div>
+      <div class="fg"><label>Телефон</label><input name="phone" value="{{ order.phone or '' }}"></div>
+      <div class="fg"><label>💰 Цена клиента ₽</label><input type="number" name="price_total" value="{{ (order.price_total or 0)|int }}" step="1" style="font-size:16px;font-weight:bold;border:2px solid #2e75b6"></div>
+    </div>
+    <div class="fr fr2">
+      <div class="fg"><label>Адрес</label><input name="address" value="{{ order.address or '' }}"></div>
+      <div class="fg"><label>Транспорт ₽</label><input type="number" name="transport_cost" value="{{ (order.transport_cost or 0)|int }}" step="1"></div>
+    </div>
+    <div class="fg"><label>Комментарий</label><textarea name="comment" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:6px;min-height:40px">{{ order.comment or '' }}</textarea></div>
+    <input type="hidden" name="number" value="{{ order.number }}">
+    <div style="display:flex;gap:10px;margin-top:8px">
+      <button type="submit" class="btn btn-p">💾 Сохранить</button>
+      <button type="button" onclick="document.getElementById('order-edit-body').style.display='none'" class="btn" style="background:#eee;color:#333">Отмена</button>
+    </div>
+  </form>
+  </div>
+</div>
+
+<!-- ОПЛАТЫ -->
+<div class="card">
+<div class="card-title">💳 Оплаты
+  <span style="font-weight:normal;font-size:12px;color:#888;margin-left:10px">
+    Долг: <b style="color:{% if total_price-total_paid>0 %}#c55a11{% else %}#375623{% endif %}">{{ "{:,.0f}".format(total_price-total_paid) }} ₽</b>
+  </span>
+</div>
+{% if opays %}
+<table style="margin-bottom:12px;font-size:13px">
+<thead><tr><th>Дата</th><th>Сумма ₽</th><th>Способ</th><th>Комментарий</th><th></th></tr></thead>
+<tbody>
+{% for p in opays %}
+<tr>
+  <td>{{ p.pay_date }}</td>
+  <td class="money">{{ "{:,.0f}".format(p.amount or 0) }} ₽</td>
+  <td><span class="badge bd">{{ p.method }}</span></td>
+  <td>{{ p.comment or '' }}</td>
+  <td style="display:flex;gap:4px">
+    <button onclick="editPay({{ p.id }},'{{ p.pay_date }}',{{ p.amount }},'{{ p.method }}','{{ p.comment or '' }}')" class="btn btn-w btn-sm">✏️</button>
+    <form method="POST" action="/order_payments/{{ p.id }}/delete" onsubmit="return confirm('Удалить платёж?')"><button class="btn btn-d btn-sm">✕</button></form>
+  </td>
+</tr>
+{% endfor %}
+<tr style="background:#f0f7f0"><td><b>Итого:</b></td><td class="money" style="color:#375623"><b>{{ "{:,.0f}".format(total_paid) }} ₽</b></td><td colspan="3"></td></tr>
+</tbody>
+</table>
+{% endif %}
+<form method="POST" action="/orders/{{ order.id }}/pay">
+<div class="fr fr5">
+  <div class="fg"><label>Дата</label><input type="date" name="pay_date" value="{{ today }}" required></div>
+  <div class="fg"><label>Сумма ₽</label><input type="number" name="amount" placeholder="0" step="1" required style="border:2px solid #2e75b6;font-size:15px"></div>
+  <div class="fg"><label>Способ</label>
+    <select name="method"><option>нал</option><option>безнал</option><option>безнал с НДС</option><option>перевод</option></select>
+  </div>
+  <div class="fg"><label>Комментарий</label><input name="comment" placeholder="Необязательно"></div>
+  <div class="fg" style="display:flex;align-items:flex-end"><button type="submit" class="btn btn-s" style="width:100%">+ Оплата</button></div>
+</div>
+</form>
+</div>
+
+<!-- МАТЕРИАЛЫ ЗАКАЗА -->
+<div class="card">
+<div class="card-title">🪨 Материалы заказа
+  <span style="font-weight:normal;font-size:12px;color:#888;margin-left:8px">
+    {% if order.status=='Материал получен' %}📥 Статус «Материал получен» — материалы оприходованы на склад
+    {% elif order.status=='В работе' %}📥 Статус «В работе» — материалы оприходованы на склад
+    {% elif order.status in ('Монтаж сделан','Закрыт') %}📤 Статус «{{ order.status }}» — потраченное списано со склада{% endif %}
+  </span>
+</div>
+{% if order_mats %}
+<table style="margin-bottom:12px;font-size:13px">
+<thead><tr><th>Артикул</th><th>Тип / Размер</th><th>Куплено</th><th>Потрачено</th><th>Остаток</th><th>Куплено ₽</th><th>Потрачено ₽</th><th></th></tr></thead>
+<tbody>
+{% for m in order_mats %}
+{% set s = mat_summary.get(m.article, {}) %}
+{% set bq = m.bought_qty if (m.bought_qty and m.bought_qty > 0) else ((m.bought_full or 0) + (m.bought_mm or 0)/3680) %}
+{% set used = s.used_qty if s else 0 %}
+{% set rest = bq - used %}
+{% set cost_per_sheet = ((m.cost or 0) / bq) if bq > 0 else 0 %}
+{% set used_cost = used * cost_per_sheet %}
+<tr>
+  <td><b>{{ m.article }}</b></td>
+  <td style="font-size:11px;color:#666">{{ m.material_type }}{% if m.slab_type %} / {{ m.slab_type }}{% endif %}</td>
+  <td style="color:#2e75b6;font-weight:bold">{{ "%.2f"|format(bq) }} л</td>
+  <td style="color:#c55a11">{{ "%.2f"|format(used) }} л</td>
+  <td class="{% if rest > 0.01 %}mp{% elif rest < -0.01 %}mn{% endif %}">
+    {% if rest > 0.01 %}{{ "%.2f"|format(rest) }} л{% elif rest < -0.01 %}⚠️ перерасход{% else %}—{% endif %}
+  </td>
+  <td class="money">{{ "{:,.0f}".format(m.cost or 0) }} ₽</td>
+  <td style="color:#c55a11;font-weight:bold">{{ "{:,.0f}".format(used_cost) }} ₽</td>
+  <td>
+    <div style="display:flex;gap:4px">
+      <button onclick="editMat({{ m.id }},'{{ m.article }}','{{ m.material_type }}','{{ m.slab_type or '' }}',{{ bq }},{{ m.cost or 0 }},'{{ m.comment or '' }}')" class="btn btn-w btn-sm">✏️</button>
+      <form method="POST" action="/order_materials/{{ m.id }}/delete"><button class="btn btn-d btn-sm">✕</button></form>
+    </div>
+  </td>
+</tr>
+{% endfor %}
+<tr style="background:#f8f8f8;font-weight:bold">
+  <td colspan="5" style="text-align:right">Итого материал:</td>
+  <td class="money">{{ "{:,.0f}".format(total_mat) }} ₽</td><td></td><td></td>
+</tr>
+<tr style="background:#fff8f0">
+  <td colspan="4" style="text-align:right;color:#888;font-size:13px">🚚 Доставка материала:</td>
+  <td colspan="2">
+    <form method="POST" action="/orders/{{ order.id }}/delivery" style="display:flex;align-items:center;gap:8px">
+      <input type="number" name="delivery_cost" value="{{ delivery_cost|int }}"
+             placeholder="0" step="1"
+             style="width:130px;padding:4px 8px;border:1px solid #ccc;border-radius:6px;font-size:14px">
+      <span style="color:#888;font-size:13px">₽</span>
+      <button type="submit" class="btn btn-w btn-sm">💾</button>
+    </form>
+  </td>
+  <td>{% if delivery_cost > 0 %}<span style="color:#c55a11;font-size:12px">−{{ "{:,.0f}".format(delivery_cost) }}₽ из маржи</span>{% endif %}</td>
+</tr>
+</tbody>
+</table>
+{% if order.status in ('Монтаж сделан','Закрыт') %}
+{% for art, s in mat_summary.items() %}
+{% if s.bought_qty and s.used_qty is defined %}
+{% set rest = s.bought_qty - s.used_qty %}
+{% if rest > 0.01 %}
+<div style="background:#fff8e1;border:1px solid #ffd54f;border-radius:6px;padding:10px;margin-bottom:8px;display:flex;align-items:center;gap:12px">
+  <span>📦 <b>{{ art }}</b> — остаток: <b style="color:#375623">{{ "%.2f"|format(rest) }} л</b></span>
+  <form method="POST" action="/orders/{{ order.id }}/remainder/confirm" style="display:flex;gap:6px;align-items:center">
+    <input type="hidden" name="article" value="{{ art }}">
+    <input type="hidden" name="qty" value="{{ rest }}">
+    <input name="comment" placeholder="Комментарий" style="width:140px;padding:4px 8px;border:1px solid #ccc;border-radius:4px;font-size:12px">
+    <button type="submit" name="action" value="warehouse" class="btn btn-s btn-sm">📥 На склад</button>
+    <button type="submit" name="action" value="writeoff" class="btn btn-sm" style="background:#e0e0e0;color:#555" onclick="return confirm('Списать?')">🗑 Списать</button>
+  </form>
+</div>
+{% endif %}{% endif %}{% endfor %}
+{% endif %}
+{% endif %}
+<details {% if not order_mats %}open{% endif %}>
+<summary style="cursor:pointer;font-weight:bold;color:#2e75b6;padding:6px 0">➕ Добавить закупку материала</summary>
+<form method="POST" action="/orders/{{ order.id }}/materials/add" style="margin-top:10px">
+<div class="fr fr4">
+  <div class="fg"><label>Артикул</label><input name="article" required placeholder="SSA340, IQ5001..."></div>
+  <div class="fg"><label>Тип</label>
+    <select name="material_type"><option value="акрил">Акрил</option><option value="кварц">Кварц</option><option value="керамика">Керамика</option></select>
+  </div>
+  <div class="fg"><label>Размер плиты</label>
+    <select name="slab_type">
+      <option value="акрил 3680×760">Акрил 3680×760</option>
+      {% for s in quartz_slabs %}<option>{{ s }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="fg"><label>Стоимость ₽</label><input type="number" name="cost" placeholder="0" step="1" required></div>
+</div>
+<div class="fr fr3">
+  <div class="fg">
+    <label>Куплено (листов, шаг 0.25)</label>
+    <input type="number" name="bought_qty" value="1" min="0.25" step="0.25" style="font-size:18px;border:2px solid #2e75b6" required>
+    <small style="color:#888">0.25=¼  0.5=½  1.0=целый  1.5=полтора</small>
+  </div>
+  <div class="fg"><label>Комментарий</label><input name="comment" placeholder="Необязательно"></div>
+</div>
+<button type="submit" class="btn btn-s">➕ Добавить</button>
+</form>
+</details>
+</div>
+
+<!-- ЭЛЕМЕНТЫ -->
+<div class="card">
+<div class="card-title">🔧 Элементы заказа</div>
+{% if elements %}
+<div style="overflow-x:auto">
+<table style="font-size:12px;margin-bottom:14px">
+<thead><tr>
+  <th>Материал</th><th>Изделие</th><th>Артикул</th><th>Потрачено</th>
+  <th>Изгот.</th><th>Уст.</th><th>Замер.</th><th>Помощники</th>
+  <th>ЗП изг</th><th>ЗП уст</th><th>ЗП пом</th><th>ЗП доп</th><th>ЗП зам</th><th></th>
+</tr></thead>
+<tbody>
+{% for el in elements %}
+<tr>
+  <td><b>{{ el.material or '—' }}</b>{% if el.slab_type and el.material=='кварц' %}<br><small style="color:#888">{{ el.slab_type }}</small>{% endif %}</td>
+  <td>{{ el.product_type or '—' }}{% if el.sink_type %} ({{ el.sink_type }}){% endif %}</td>
+  <td style="color:#555">{{ el.article or '—' }}</td>
+  <td>
+    {% set flmm = el.from_leftover_mm or 0 %}
+    {% if (el.sheets_qty and el.sheets_qty > 0) or flmm > 0 %}
+      {% if el.sheets_qty and el.sheets_qty > 0 %}<b style="color:#2e75b6">{{ "%.2f"|format(el.sheets_qty) }}л</b>{% endif %}
+      {% if flmm > 0 %}<br><small style="color:#e8a838">+{{ flmm }}мм из ост.</small>{% endif %}
+      {% set total_mm = (el.sheets_qty or 0) * 3680 + flmm %}
+      {% set sal_mm = total_mm - (el.leftover_mm or 0) %}
+      {% if el.leftover_mm and el.leftover_mm > 0 %}
+        <br><small style="color:#c55a11">ост.{{ el.leftover_mm }}мм</small>
+      {% endif %}
+      {% if sal_mm > 0 %}
+        <br><small style="color:#375623">ЗП за {{ "%.0f"|format(sal_mm) }}мм</small>
+      {% elif total_mm > 0 %}
+        <br><small style="color:#c00">⚠️ остаток > взятого</small>
+      {% endif %}
+    {% elif el.sheets_full or el.sheets_mm %}
+      {{ el.sheets_full or 0 }}л + {{ el.sheets_mm or 0 }}мм
+    {% else %}—{% endif %}
+  </td>
+  <td>{{ el.maker_name or '—' }}</td>
+  <td>{{ el.installer_name or '—' }}</td>
+  <td>{{ el.measurer_name or '—' }}</td>
+  <td style="color:#666;font-size:11px">{{ hmap.get(el.id,[])|join(', ') or '—' }}</td>
+  <td>{{ "{:,.0f}".format(el.zp_maker or 0) }}</td>
+  <td>{{ "{:,.0f}".format(el.zp_installer or 0) }}</td>
+  <td>{{ "{:,.0f}".format(el.zp_helpers or 0) }}</td>
+  <td>{{ "{:,.0f}".format(el.zp_extra or 0) }}</td>
+  <td>{{ "{:,.0f}".format(el.zp_measurer or 0) }}</td>
+  <td>
+    <div style="display:flex;gap:3px">
+      <a href="/elements/{{ el.id }}/edit" class="btn btn-w btn-sm">✏️</a>
+      <form method="POST" action="/elements/{{ el.id }}/delete" onsubmit="return confirm('Удалить?')"><button class="btn btn-d btn-sm">✕</button></form>
+    </div>
+  </td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>{% endif %}
+<details {% if not elements %}open{% endif %}>
+<summary style="cursor:pointer;font-weight:bold;color:#2e75b6;padding:8px 0">➕ Добавить элемент</summary>
+<form method="POST" action="/orders/{{ order.id }}/elements/add" id="el-form" style="margin-top:12px">
+  <div class="fr fr4">
+    <div class="fg"><label>Материал</label>
+      <select name="material" onchange="toggleQuartzSlab(this.value)">
+        <option value="акрил">Акрил</option><option value="кварц">Кварц</option><option value="керамика">Керамика</option>
+      </select>
+    </div>
+    <div class="fg"><label>Изделие</label>
+      <select name="product_type" onchange="document.getElementById('srow').style.display=this.value=='мойка'?'grid':'none'">
+        {% for p in product_types %}<option value="{{ p }}">{{ p|capitalize }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="fg" id="qslab"><label>Размер плиты кварца</label>
+      <select name="slab_type">{% for s in quartz_slabs %}<option>{{ s }}</option>{% endfor %}</select>
+    </div>
+    <div class="fg"><label>Артикул</label>
+      <input name="article" placeholder="SSA340..." list="art_list">
+      <datalist id="art_list">{% for art in mat_summary.keys() %}<option value="{{ art }}">{% endfor %}</datalist>
+    </div>
+  </div>
+  <div id="srow" class="fr fr2" style="display:none">
+    <div class="fg"><label>Тип мойки</label>
+      <select name="sink_type">
+        <option value="стандарт">Стандарт</option><option value="вега">Вега</option>
+        <option value="сложная">Сложная</option><option value="щелевая">Щелевая</option>
+      </select>
+    </div>
+  </div>
+  <div style="background:#f0f7ff;padding:10px;border-radius:8px;margin-bottom:10px">
+    <div class="fr fr5">
+      <div class="fg">
+        <label>Новых листов</label>
+        <input type="number" name="sheets_qty" value="0" min="0" step="0.25" id="in-sq" oninput="updateSalMm()" style="font-size:18px;border:2px solid #2e75b6">
+        <small style="color:#888">0.25=¼  0.5=½  1.0=целый</small>
+      </div>
+      <div class="fg">
+        <label>Из остатка (мм)</label>
+        <input type="number" name="from_leftover_mm" value="0" min="0" id="in-flmm" oninput="updateSalMm()" style="font-size:16px;border:2px solid #e8a838">
+        <small style="color:#888">кусок от предыдущего элемента</small>
+      </div>
+      <div class="fg">
+        <label>Остаток (мм)</label>
+        <input type="number" name="leftover_mm" value="0" min="0" id="in-lmm" oninput="updateSalMm()" style="font-size:16px">
+        <small style="color:#888">сколько мм осталось</small>
+      </div>
+      <div class="fg"><label>Тип монтажа</label>
+        <select name="mount_type"><option value="штат">Штат</option><option value="подряд">Подряд</option><option value="не нужен">Не нужен</option></select>
+      </div>
+      <div class="fg"><label>Нестандарт ₽</label><input type="number" name="nonstandard_cost" value="0" step="1"></div>
+    </div>
+    <div id="sal-preview" style="padding:6px 10px;background:#fff;border-radius:4px;font-size:12px;color:#375623;margin-top:6px"></div>
+  </div>
+  <div class="fr fr4">
+    <div class="fg"><label>Изготовитель</label>
+      <select name="maker_id" id="sel-maker"><option value="">— —</option>{% for e in employees %}<option value="{{ e.id }}">{{ e.name }}</option>{% endfor %}</select>
+    </div>
+    <div class="fg"><label>Установщик</label>
+      <select name="installer_id" id="sel-installer"><option value="">— —</option>{% for e in employees %}<option value="{{ e.id }}">{{ e.name }}</option>{% endfor %}</select>
+    </div>
+    <div class="fg"><label>Замерщик</label>
+      <select name="measurer_id"><option value="">— —</option>{% for e in employees %}<option value="{{ e.id }}">{{ e.name }}</option>{% endfor %}</select>
+    </div>
+    <div class="fg"><label>Помощники</label>
+      <select name="helper_ids" multiple style="height:90px" id="sel-helpers">
+        {% for e in employees %}<option value="{{ e.id }}">{{ e.name }}</option>{% endfor %}
+      </select>
+      <button type="button" onclick="document.querySelectorAll('#sel-helpers option').forEach(o=>o.selected=false)" style="margin-top:4px;padding:3px 10px;font-size:12px;border:1px solid #ccc;border-radius:4px;cursor:pointer;background:#f5f5f5">✕ Нет помощников</button>
+    </div>
+  </div>
+  <div class="fr fr5">
+    <div class="fg"><label>Радиусов</label><input type="number" name="radius_count" value="0" min="0"></div>
+    <div class="fg"><label>Фаска 1 (м.п.)</label><input type="number" name="bevel1" value="0" step="0.1"></div>
+    <div class="fg"><label>Фаска 2 (м.п.)</label><input type="number" name="bevel2" value="0" step="0.1"></div>
+    <div class="fg"><label>Проточек</label><input type="number" name="groove_count" value="0" min="0"></div>
+    <div class="fg"><label>Глянец (м.п.)</label><input type="number" name="gloss" value="0" step="0.1"></div>
+  </div>
+  <button type="submit" class="btn btn-s">➕ Добавить элемент</button>
+</form>
+</details>
+</div>
+
+<!-- РАСХОДНИКИ -->
+<div class="card">
+<div class="card-title">🧴 Расходники</div>
+{% if consumables %}
+<table style="font-size:13px;margin-bottom:12px">
+<thead><tr><th>Название</th><th>Кол-во</th><th>Ед.</th><th>Цена ₽</th><th>Сумма ₽</th><th></th></tr></thead>
+<tbody>
+{% for cons in consumables %}
+<tr>
+  <td>{{ cons.name }}</td><td>{{ cons.qty }}</td><td>{{ cons.unit }}</td>
+  <td>{{ "{:,.0f}".format(cons.price or 0) }}</td>
+  <td class="money">{{ "{:,.0f}".format((cons.qty or 0)*(cons.price or 0)) }} ₽</td>
+  <td style="display:flex;gap:4px">
+    <button onclick="editCons({{ cons.id }},'{{ cons.name }}',{{ cons.qty }},'{{ cons.unit }}',{{ cons.price }})" class="btn btn-w btn-sm">✏️</button>
+    <form method="POST" action="/consumables/{{ cons.id }}/delete"><button class="btn btn-d btn-sm">✕</button></form>
+  </td>
+</tr>
+{% endfor %}
+<tr><td colspan="4" style="text-align:right;font-weight:bold">Итого:</td><td class="money">{{ "{:,.0f}".format(total_cons) }} ₽</td><td></td></tr>
+</tbody>
+</table>{% endif %}
+<details>
+<summary style="cursor:pointer;font-weight:bold;color:#2e75b6;padding:6px 0">➕ Добавить расходник</summary>
+<form method="POST" action="/orders/{{ order.id }}/consumables/add" style="margin-top:10px">
+<div class="fr fr5">
+  <div class="fg"><label>Название</label>
+    <select name="name">{% for n in ['Клей акриловый','Клей для кварца','Диск шлифовальный','Шлифбумага P120','Шлифбумага P220','Шлифбумага P400','Фреза','Полироль','Растворитель','Силикон','Прочее'] %}<option>{{ n }}</option>{% endfor %}</select>
+  </div>
+  <div class="fg"><label>Кол-во</label><input type="number" name="qty" value="1" step="0.5"></div>
+  <div class="fg"><label>Ед.</label><input name="unit" placeholder="шт, тюб..."></div>
+  <div class="fg"><label>Цена ₽</label><input type="number" name="price" placeholder="0" step="50"></div>
+  <div class="fg" style="display:flex;align-items:flex-end"><button type="submit" class="btn btn-s" style="width:100%">+ Добавить</button></div>
+</div>
+</form>
+</details>
+</div>
+
+<!-- ДОПЛАТЫ -->
+<div class="card">
+<div class="card-title">💵 Реставрация / доп. работы
+  <span style="font-weight:normal;font-size:12px;color:#888;margin-left:8px">подъём, демонтаж, смеситель, реставрация и т.д.</span>
+</div>
+{% if extras %}
+<table style="font-size:13px;margin-bottom:12px">
+<thead><tr><th>Сотрудник</th><th>Сумма ₽</th><th>Комментарий</th><th>Дата</th><th></th></tr></thead>
+<tbody>
+{% for ex in extras %}
+<tr>
+  <td><b>{{ ex.emp_name }}</b></td>
+  <td class="money">{{ "{:,.0f}".format(ex.amount) }} ₽</td>
+  <td>{{ ex.comment or '—' }}</td>
+  <td style="color:#888;font-size:12px">{{ ex.created_date }}</td>
+  <td style="display:flex;gap:4px">
+    <button onclick="editExtra({{ ex.id }},{{ ex.employee_id }},{{ ex.amount }},'{{ ex.comment or '' }}')" class="btn btn-w btn-sm">✏️</button>
+    <form method="POST" action="/order_extras/{{ ex.id }}/delete" onsubmit="return confirm('Удалить запись?')"><button class="btn btn-d btn-sm">✕</button></form>
+  </td>
+</tr>
+{% endfor %}
+<tr style="background:#f8f8f8;font-weight:bold">
+  <td>Итого реставрация:</td>
+  <td class="money">{{ "{:,.0f}".format(total_extras) }} ₽</td>
+  <td colspan="3"></td>
+</tr>
+</tbody>
+</table>
+{% endif %}
+<form method="POST" action="/orders/{{ order.id }}/extras/add">
+<div class="fr fr4">
+  <div class="fg"><label>Сотрудник</label>
+    <select name="employee_id" required>
+      <option value="">— выберите —</option>
+      {% for e in employees %}<option value="{{ e.id }}">{{ e.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="fg"><label>Сумма ₽</label>
+    <input type="number" name="amount" placeholder="0" step="1" required style="font-size:16px;border:2px solid #c55a11">
+  </div>
+  <div class="fg"><label>Комментарий</label>
+    <input name="comment" id="extra-comment" placeholder="реставрация / подъём / демонтаж / транспортные..." required>
+    <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">
+      {% for preset in ['Транспортные','Подъём на этаж','Демонтаж','Реставрация','Установка смесителя','Доп. работы'] %}
+      <button type="button" onclick="document.getElementById('extra-comment').value='{{ preset }}'"
+              style="padding:2px 8px;font-size:11px;border:1px solid #ccc;border-radius:12px;cursor:pointer;background:#f5f5f5">{{ preset }}</button>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="fg" style="display:flex;align-items:flex-end">
+    <button type="submit" class="btn btn-p" style="width:100%">+ Добавить</button>
+  </div>
+</div>
+</form>
+
+</div>
+
+
+
+<!-- ИСТОРИЯ -->
+{% if audit_records %}
+<div class="card">
+<div class="card-title" onclick="document.getElementById('audit-body').style.display=document.getElementById('audit-body').style.display=='none'?'block':'none'" style="cursor:pointer">
+  📋 История изменений <small style="font-weight:normal;color:#888">(кликните)</small>
+</div>
+<div id="audit-body" style="display:none">
+<table style="font-size:12px">
+<thead><tr><th>Время</th><th>Действие</th><th>Детали</th></tr></thead>
+<tbody>{% for a in audit_records %}<tr><td>{{ a.log_date }}</td><td>{{ a.action }}</td><td>{{ a.new_val or a.old_val or '' }}</td></tr>{% endfor %}
+</tbody>
+</table>
+</div>
+</div>
+{% endif %}
+
+<!-- МОДАЛКИ -->
+<div id="edit-pay-modal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center">
+<div style="background:#fff;border-radius:12px;padding:24px;width:380px;max-width:95%">
+  <h3 style="margin-bottom:14px">✏️ Редактировать платёж</h3>
+  <form method="POST" id="ep-form">
+    <div class="fg"><label>Дата</label><input type="date" name="pay_date" id="ep-date" required></div>
+    <div class="fg"><label>Сумма ₽</label><input type="number" name="amount" id="ep-amount" required step="1"></div>
+    <div class="fg"><label>Способ</label>
+      <select name="method" id="ep-method"><option>нал</option><option>безнал</option><option>безнал с НДС</option><option>перевод</option></select>
+    </div>
+    <div class="fg"><label>Комментарий</label><input name="comment" id="ep-comment"></div>
+    <div style="display:flex;gap:10px;margin-top:10px">
+      <button type="submit" class="btn btn-p">💾 Сохранить</button>
+      <button type="button" onclick="document.getElementById('edit-pay-modal').style.display='none'" class="btn" style="background:#eee;color:#333">Отмена</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<div id="edit-mat-modal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center">
+<div style="background:#fff;border-radius:12px;padding:24px;width:420px;max-width:95%">
+  <h3 style="margin-bottom:14px">✏️ Редактировать материал</h3>
+  <form method="POST" id="em-form">
+    <div class="fg"><label>Артикул</label><input name="article" id="em-art" required></div>
+    <div class="fg"><label>Тип</label>
+      <select name="material_type" id="em-type"><option value="акрил">Акрил</option><option value="кварц">Кварц</option><option value="керамика">Керамика</option></select>
+    </div>
+    <div class="fg"><label>Размер плиты</label>
+      <select name="slab_type" id="em-slab">
+        <option value="акрил 3680×760">Акрил 3680×760</option>
+        {% for s in quartz_slabs %}<option>{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="fg"><label>Куплено (листов)</label><input type="number" name="bought_qty" id="em-qty" step="0.25" min="0.25" required></div>
+    <div class="fg"><label>Стоимость ₽</label><input type="number" name="cost" id="em-cost" step="1" required></div>
+    <div class="fg"><label>Комментарий</label><input name="comment" id="em-comment"></div>
+    <div style="display:flex;gap:10px;margin-top:10px">
+      <button type="submit" class="btn btn-p">💾 Сохранить</button>
+      <button type="button" onclick="document.getElementById('edit-mat-modal').style.display='none'" class="btn" style="background:#eee;color:#333">Отмена</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<div id="edit-cons-modal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center">
+<div style="background:#fff;border-radius:12px;padding:24px;width:380px;max-width:95%">
+  <h3 style="margin-bottom:14px">✏️ Редактировать расходник</h3>
+  <form method="POST" id="ec-form">
+    <div class="fg"><label>Название</label><input name="name" id="ec-name" required></div>
+    <div class="fg"><label>Кол-во</label><input type="number" name="qty" id="ec-qty" step="0.5" required></div>
+    <div class="fg"><label>Ед.</label><input name="unit" id="ec-unit"></div>
+    <div class="fg"><label>Цена ₽</label><input type="number" name="price" id="ec-price" step="50" required></div>
+    <div style="display:flex;gap:10px;margin-top:10px">
+      <button type="submit" class="btn btn-p">💾 Сохранить</button>
+      <button type="button" onclick="document.getElementById('edit-cons-modal').style.display='none'" class="btn" style="background:#eee;color:#333">Отмена</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<div id="edit-extra-modal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center">
+<div style="background:#fff;border-radius:12px;padding:24px;width:420px;max-width:95%">
+  <h3 style="margin-bottom:14px">✏️ Редактировать</h3>
+  <form method="POST" id="eex-form">
+    <div class="fg"><label>Сотрудник</label>
+      <select name="employee_id" id="eex-emp" required>
+        {% for e in employees %}<option value="{{ e.id }}">{{ e.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="fg"><label>Сумма ₽</label><input type="number" name="amount" id="eex-amount" step="1" required style="font-size:16px;border:2px solid #c55a11"></div>
+    <div class="fg"><label>Комментарий</label><input name="comment" id="eex-comment">
+      <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">
+        {% for preset in ['Транспортные','Подъём на этаж','Демонтаж','Реставрация','Установка смесителя','Доп. работы'] %}
+        <button type="button" onclick="document.getElementById('eex-comment').value='{{ preset }}'"
+                style="padding:2px 8px;font-size:11px;border:1px solid #ccc;border-radius:12px;cursor:pointer;background:#f5f5f5">{{ preset }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:10px">
+      <button type="submit" class="btn btn-p">💾 Сохранить</button>
+      <button type="button" onclick="document.getElementById('edit-extra-modal').style.display='none'" class="btn" style="background:#eee;color:#333">Отмена</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<script>
+function toggleQuartzSlab(mat){document.getElementById('qslab').style.display=mat==='кварц'?'block':'none';}
+toggleQuartzSlab(document.querySelector('[name=material]').value);
+
+function updateSalMm(){
+  const sq=parseFloat(document.getElementById('in-sq').value)||0;
+  const flmm=parseInt(document.getElementById('in-flmm').value)||0;
+  const lmm=parseInt(document.getElementById('in-lmm').value)||0;
+  const L=3680;
+  const total=sq*L+flmm;
+  const sal=total-lmm;
+  const el=document.getElementById('sal-preview');
+  if(total>0){
+    el.innerHTML = sal>0
+      ? `✅ ЗП за <b>${sal.toFixed(0)}мм</b> = <b>${(sal/L).toFixed(2)}л</b>`
+        + (sq>0 ? ` (${(sq*L).toFixed(0)}мм из листов` : ' (')
+        + (flmm>0 ? (sq>0?` + ${flmm}мм из остатка`:`${flmm}мм из остатка`) : '')
+        + (lmm>0 ? ` − ${lmm}мм ост` : '') + ')'
+      : `⚠️ Остаток (${lmm}мм) больше взятого (${total.toFixed(0)}мм)!`;
+  } else { el.innerHTML=''; }
+}
+updateSalMm();
+
+function calcMargin(){
+  const price=parseFloat(document.getElementById('mc-price').value)||0;
+  const mat=parseFloat(document.getElementById('mc-mat').value)||0;
+  const cons=parseFloat(document.getElementById('mc-cons').value)||0;
+  const sheets=parseFloat(document.getElementById('mc-sheets').value)||0;
+  const rate=parseFloat(document.getElementById('mc-rate').value)||9000;
+  const rateInst=parseFloat(document.getElementById('mc-rate-inst').value)||2000;
+  const rateHelp=parseFloat(document.getElementById('mc-rate-help').value)||2000;
+  const measFee=parseFloat(document.getElementById('mc-meas').value)||1000;
+  // ЗП: изготовитель + установщик + помощники пул + замерщик
+  const zp_maker=sheets*rate;
+  const zp_inst=sheets*rateInst;
+  const zp_help=sheets*rateHelp;
+  const zp_meas=measFee;
+  const zp=Math.round(zp_maker+zp_inst+zp_help+zp_meas);
+  const margin=price-mat-cons-zp;
+  const pct=price>0?(margin/price*100).toFixed(0):'—';
+  document.getElementById('mc-result').innerHTML=
+    `<div style="font-size:12px;color:#666;margin-bottom:6px">
+      ЗП изгот: ${Math.round(zp_maker).toLocaleString()}₽ + уст: ${Math.round(zp_inst).toLocaleString()}₽ + пом: ${Math.round(zp_help).toLocaleString()}₽ + замер: ${Math.round(zp_meas).toLocaleString()}₽ = ${zp.toLocaleString()}₽
+    </div>
+    <b>Цена:</b> ${price.toLocaleString()}₽ − <b>Мат:</b> ${mat.toLocaleString()}₽ − <b>ЗП~:</b> ${zp.toLocaleString()}₽ − <b>Расх:</b> ${cons.toLocaleString()}₽ = <b style="color:${margin>=0?'#375623':'#c00'}">Маржа: ${margin.toLocaleString()}₽ (${pct}%)</b>`;
+}
+calcMargin();
+
+function editPay(id,d,amt,method,comment){
+  document.getElementById('ep-form').action='/order_payments/'+id+'/edit';
+  document.getElementById('ep-date').value=d;
+  document.getElementById('ep-amount').value=amt;
+  document.getElementById('ep-method').value=method;
+  document.getElementById('ep-comment').value=comment;
+  document.getElementById('edit-pay-modal').style.display='flex';
+}
+function editMat(id,art,type,slab,qty,cost,comment){
+  document.getElementById('em-form').action='/order_materials/'+id+'/edit';
+  document.getElementById('em-art').value=art;
+  document.getElementById('em-type').value=type;
+  document.getElementById('em-slab').value=slab;
+  document.getElementById('em-qty').value=qty;
+  document.getElementById('em-cost').value=cost;
+  document.getElementById('em-comment').value=comment;
+  document.getElementById('edit-mat-modal').style.display='flex';
+}
+function editCons(id,name,qty,unit,price){
+  document.getElementById('ec-form').action='/consumables/'+id+'/edit';
+  document.getElementById('ec-name').value=name;
+  document.getElementById('ec-qty').value=qty;
+  document.getElementById('ec-unit').value=unit;
+  document.getElementById('ec-price').value=price;
+  document.getElementById('edit-cons-modal').style.display='flex';
+}
+// Сохранение позиции прокрутки
+(function(){
+  const key='scroll_'+window.location.pathname;
+  const saved=sessionStorage.getItem(key);
+  if(saved) window.scrollTo(0,parseInt(saved));
+  window.addEventListener('beforeunload',()=>sessionStorage.setItem(key,window.scrollY));
+})();
+
+// Память формы
+const MEM=['material','mount_type','maker_id','installer_id','measurer_id'];
+function saveMem(){const m={};MEM.forEach(k=>{const e=document.querySelector('[name='+k+']');if(e)m[k]=e.value;});const h=[...document.querySelectorAll('[name=helper_ids] option:checked')].map(o=>o.value);m.helper_ids=h;try{sessionStorage.setItem('el_mem',JSON.stringify(m));}catch(e){}}
+function loadMem(){try{const m=JSON.parse(sessionStorage.getItem('el_mem')||'{}');MEM.forEach(k=>{const e=document.querySelector('[name='+k+']');if(e&&m[k])e.value=m[k];});if(m.helper_ids){document.querySelectorAll('[name=helper_ids] option').forEach(o=>o.selected=m.helper_ids.includes(o.value));}toggleQuartzSlab(document.querySelector('[name=material]').value);}catch(e){}}
+loadMem();
+document.getElementById('el-form')?.addEventListener('submit',saveMem);
+
+function editExtra(id,empId,amount,comment){
+  document.getElementById('eex-form').action='/order_extras/'+id+'/edit';
+  document.getElementById('eex-emp').value=empId;
+  document.getElementById('eex-amount').value=amount;
+  document.getElementById('eex-comment').value=comment;
+  document.getElementById('edit-extra-modal').style.display='flex';
+}
+
+function copyShareLink(){
+  const url=window.location.origin+'/orders/{{ order.id }}/share';
+  navigator.clipboard.writeText(url).then(()=>{
+    const m=document.getElementById('share-msg');m.style.display='inline';
+    setTimeout(()=>m.style.display='none',3000);
+  }).catch(()=>{prompt('Скопируйте ссылку:',url);});
+}
+</script>
+{% endblock %}

@@ -1,0 +1,277 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="sh">
+  <div class="page-title">💰 Зарплата</div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <form method="GET" style="display:flex;gap:8px;align-items:center">
+      <select name="month" style="width:130px">
+        {% for m in months %}<option value="{{ loop.index }}" {% if loop.index==month %}selected{% endif %}>{{ m }}</option>{% endfor %}
+      </select>
+      <input type="number" name="year" value="{{ year }}" style="width:80px">
+      <button type="submit" class="btn btn-p">Показать</button>
+    </form>
+  </div>
+</div>
+
+<!-- Сводка месяца -->
+<div class="stat-grid" style="margin-bottom:14px">
+  <div class="sc"><div class="v">{{ "{:,.0f}".format(total_margin) }} ₽</div><div class="l">Маржа месяца</div></div>
+  <div class="sc"><div class="v">{{ "{:,.0f}".format(result|sum(attribute='salary_total')) }} ₽</div><div class="l">ЗП начислено</div></div>
+  <div class="sc green"><div class="v">{{ "{:,.0f}".format(bonus_fund) }} ₽</div><div class="l">Бонусный фонд (5%)</div></div>
+</div>
+
+<!-- Штрафы -->
+{% if penalties %}
+<div class="card" style="border-left:4px solid #c55a11">
+<div class="card-title">⚠️ Штрафы бонусного фонда</div>
+<table>
+<thead><tr><th>Причина</th><th>Снижение</th><th>Сотрудник</th><th>Комментарий</th><th></th></tr></thead>
+<tbody>
+{% for p in penalties %}
+<tr>
+  <td>{{ p.reason }}</td>
+  <td class="mn">−{{ p.pct|int }}%</td>
+  <td>{{ p.employee_name or 'весь фонд' }}</td>
+  <td>{{ p.comment or '' }}</td>
+  <td><form method="POST" action="/salary/penalty/{{ p.id }}/delete"><input type="hidden" name="month" value="{{ month }}"><input type="hidden" name="year" value="{{ year }}"><button class="btn btn-d btn-sm">✕</button></form></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
+
+<!-- ОСНОВНАЯ ТАБЛИЦА: Сдельная ЗП (без бонуса) -->
+<div class="card">
+<div class="card-title">📋 Сдельная ЗП — {{ month_name }} {{ year }}</div>
+<div style="overflow-x:auto">
+<table>
+<thead><tr>
+  <th>Сотрудник</th>
+  <th>Оклад ₽</th>
+  <th>Изгот. ₽</th>
+  <th>Установка ₽</th>
+  <th>Помощник ₽</th>
+  <th>Доп. работы ₽</th>
+  <th>Реставрация ₽</th>
+  <th>Замеры ₽</th>
+  <th style="background:#2e75b6">ИТОГО ₽</th>
+  <th>Выплачено ₽</th>
+  <th style="background:#c55a11">К выплате ₽</th>
+  <th style="color:#888;font-size:11px;background:#e8e8e8">За год ₽</th>
+  <th></th>
+</tr></thead>
+<tbody>
+{% for r in result %}
+{% if r.salary_total > 0 or r.base > 0 %}
+<tr>
+  <td>
+    <b>{{ r.emp.name }}</b><br>
+    <small style="color:#888">{{ r.emp.role }}</small><br>
+    <a href="/worker/{{ r.emp.name }}" target="_blank" style="color:#2e75b6;font-size:11px">📊 ссылка</a>
+  </td>
+  <td>{{ "{:,.0f}".format(r.base) if r.base else '—' }}</td>
+  <td>{{ "{:,.0f}".format(r.zm) if r.zm else '—' }}</td>
+  <td>{{ "{:,.0f}".format(r.zu) if r.zu else '—' }}</td>
+  <td>{{ "{:,.0f}".format(r.zh) if r.zh else '—' }}</td>
+  <td>{{ "{:,.0f}".format(r.ze) if r.ze else '—' }}</td>
+  <td style="color:#c55a11">{{ "{:,.0f}".format(r.zextra) if r.zextra else '—' }}</td>
+  <td>{{ "{:,.0f}".format(r.zmeas) if r.zmeas else '—' }}</td>
+  <td class="money" style="font-size:15px;border-left:2px solid #ddd">{{ "{:,.0f}".format(r.salary_total) }} ₽</td>
+  <td style="color:#2e75b6">{{ "{:,.0f}".format(r.paid_adv + r.paid_main) if (r.paid_adv + r.paid_main) else '—' }}</td>
+  <td class="{% if r.salary_to_pay>0 %}mn{% else %}mp{% endif %}" style="font-size:14px;font-weight:bold;border-left:2px solid #ddd">{{ "{:,.0f}".format(r.salary_to_pay) }} ₽</td>
+  <td style="color:#aaa;font-size:12px">{{ "{:,.0f}".format(year_totals.get(r.emp.name, 0)) }}</td>
+  <td>
+    {% if r.salary_to_pay > 0 %}
+    <button onclick="showPay({{ r.emp.id }},'{{ r.emp.name }}')" class="btn btn-s btn-sm">Выплатить</button>
+    {% else %}
+    <span style="color:#375623">✅</span>
+    {% endif %}
+  </td>
+</tr>
+{% endif %}
+{% endfor %}
+</tbody>
+<tfoot><tr style="background:#f0f4ff;font-weight:bold">
+  <td>ИТОГО</td>
+  <td>{{ "{:,.0f}".format(result|sum(attribute='base')) }}</td>
+  <td>{{ "{:,.0f}".format(result|sum(attribute='zm')) }}</td>
+  <td>{{ "{:,.0f}".format(result|sum(attribute='zu')) }}</td>
+  <td>{{ "{:,.0f}".format(result|sum(attribute='zh')) }}</td>
+  <td>{{ "{:,.0f}".format(result|sum(attribute='ze')) }}</td>
+  <td>{{ "{:,.0f}".format(result|sum(attribute='zextra')) }}</td>
+  <td>{{ "{:,.0f}".format(result|sum(attribute='zmeas')) }}</td>
+  <td class="money" style="border-left:2px solid #ddd">{{ "{:,.0f}".format(result|sum(attribute='salary_total')) }} ₽</td>
+  <td>{{ "{:,.0f}".format(result|sum(attribute='paid_adv') + result|sum(attribute='paid_main')) }}</td>
+  <td style="border-left:2px solid #ddd">{{ "{:,.0f}".format(result|sum(attribute='salary_to_pay')) }} ₽</td>
+  <td colspan="2"></td>
+</tr></tfoot>
+</table>
+</div>
+</div>
+
+<!-- БОНУС (отдельный блок) -->
+<div class="card" style="border:2px solid #375623;background:#f0fff4">
+<div class="card-title" style="color:#375623">🏆 Бонус — {{ month_name }} {{ year }}
+  <span style="font-weight:normal;font-size:12px;color:#888;margin-left:8px">выплачивается в конце месяца, пересчитывается с учётом штрафов</span>
+</div>
+<div style="margin-bottom:12px;font-size:13px;color:#666">
+  Маржа: <b>{{ "{:,.0f}".format(total_margin) }}₽</b> × 5%
+  {% if penalties %} × (100% − {{ penalties|sum(attribute='pct')|int }}% штрафы){% endif %}
+  = <b style="color:#375623">{{ "{:,.0f}".format(bonus_fund) }} ₽</b>
+</div>
+<table>
+<thead><tr>
+  <th>Сотрудник</th>
+  <th>Бонус ₽</th>
+  <th>Выплачен ₽</th>
+  <th>К выплате ₽</th>
+  <th></th>
+</tr></thead>
+<tbody>
+{% for r in result %}
+{% if r.bonus > 0 %}
+<tr>
+  <td><b>{{ r.emp.name }}</b> <small style="color:#888">{{ r.emp.role }}</small></td>
+  <td class="money" style="color:#375623">{{ "{:,.0f}".format(r.bonus) }} ₽</td>
+  <td style="color:#2e75b6">{{ "{:,.0f}".format(r.paid_bonus) if r.paid_bonus else '—' }}</td>
+  <td class="{% if r.bonus_to_pay>0 %}mn{% else %}mp{% endif %}" style="font-weight:bold">{{ "{:,.0f}".format(r.bonus_to_pay) }} ₽</td>
+  <td>
+    {% if r.bonus_to_pay > 0 %}
+    <button onclick="showPayBonus({{ r.emp.id }},'{{ r.emp.name }}',{{ r.bonus_to_pay }})" class="btn btn-s btn-sm">Выплатить бонус</button>
+    {% else %}
+    <span style="color:#375623">✅</span>
+    {% endif %}
+  </td>
+</tr>
+{% endif %}
+{% endfor %}
+</tbody>
+<tfoot><tr style="background:#e8f5e9;font-weight:bold">
+  <td>ИТОГО бонус</td>
+  <td>{{ "{:,.0f}".format(result|sum(attribute='bonus')) }} ₽</td>
+  <td>{{ "{:,.0f}".format(result|sum(attribute='paid_bonus')) }}</td>
+  <td>{{ "{:,.0f}".format(result|sum(attribute='bonus_to_pay')) }} ₽</td>
+  <td></td>
+</tr></tfoot>
+</table>
+<p style="font-size:12px;color:#888;margin-top:8px">⚠️ Помощники не участвуют в распределении бонуса. Бонус пересчитывается при изменении штрафов.</p>
+</div>
+
+<!-- ИСТОРИЯ ВЫПЛАТ за месяц -->
+{% if all_pays %}
+<div class="card">
+<div class="card-title">💵 Выплаты в {{ month_name }} {{ year }}</div>
+<table style="font-size:13px">
+<thead><tr><th>Дата</th><th>Сотрудник</th><th>Тип</th><th>Сумма ₽</th><th>Примечание</th><th></th></tr></thead>
+<tbody>
+{% for p in all_pays %}
+<tr>
+  <td>{{ p.pay_date }}</td>
+  <td><b>{{ p.emp_name }}</b></td>
+  <td><span class="badge {% if p.pay_type=='бонус' %}bc{% elif p.pay_type=='аванс' %}bw{% else %}bd{% endif %}">{{ p.pay_type }}</span></td>
+  <td class="money">{{ "{:,.0f}".format(p.amount or 0) }} ₽</td>
+  <td>{{ p.comment or '' }}</td>
+  <td style="display:flex;gap:4px">
+    <button onclick="editPayment({{ p.id }},'{{ p.pay_date }}',{{ p.employee_id }},'{{ p.pay_type }}',{{ p.amount or 0 }},'{{ p.comment or '' }}')" class="btn btn-w btn-sm">✏️</button>
+    <form method="POST" action="/salary/pay/{{ p.id }}/delete" onsubmit="return confirm('Удалить выплату?')">
+      <input type="hidden" name="month" value="{{ month }}"><input type="hidden" name="year" value="{{ year }}">
+      <button class="btn btn-d btn-sm">✕</button>
+    </form>
+  </td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
+
+<!-- Добавить штраф -->
+<div class="card">
+<div class="card-title">➕ Добавить штраф к бонусному фонду</div>
+<form method="POST" action="/salary/penalty/add">
+<input type="hidden" name="month" value="{{ month }}">
+<input type="hidden" name="year" value="{{ year }}">
+<div class="fr fr4">
+  <div class="fg"><label>Причина</label><input name="reason" required placeholder="просрочка, брак..."></div>
+  <div class="fg"><label>Снижение %</label><input type="number" name="pct" value="10" min="1" max="100"></div>
+  <div class="fg"><label>Сотрудник (или весь фонд)</label>
+    <select name="employee_id"><option value="">весь фонд</option>{% for e in employees %}<option value="{{ e.id }}">{{ e.name }}</option>{% endfor %}</select>
+  </div>
+  <div class="fg"><label>Комментарий</label><input name="comment" placeholder="Необязательно"></div>
+</div>
+<button type="submit" class="btn btn-d">Добавить штраф</button>
+</form>
+</div>
+
+<!-- МОДАЛКА: Выплата ЗП -->
+<div id="pay-modal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center">
+<div style="background:#fff;border-radius:12px;padding:24px;width:360px">
+  <h3 style="margin-bottom:14px">💵 Выплата</h3>
+  <form method="POST" action="/salary/pay">
+    <input type="hidden" name="month" value="{{ month }}">
+    <input type="hidden" name="year" value="{{ year }}">
+    <div class="fg"><label>Сотрудник</label><input id="m-name" readonly style="background:#f0f0f0"></div>
+    <input type="hidden" name="employee_id" id="m-emp-id">
+    <div class="fg"><label>Дата</label><input type="date" name="pay_date" value="{{ today }}"></div>
+    <div class="fg"><label>Тип</label>
+      <select name="pay_type" id="m-pay-type"><option value="аванс">Аванс</option><option value="основная">Основная</option><option value="бонус">Бонус</option></select>
+    </div>
+    <div class="fg"><label>Сумма ₽</label><input type="number" name="amount" id="m-amount" placeholder="0" step="1"></div>
+    <div class="fg"><label>Примечание</label><input name="comment" id="m-comment" placeholder="Необязательно"></div>
+    <div style="display:flex;gap:10px;margin-top:10px">
+      <button type="submit" class="btn btn-p">Выплатить</button>
+      <button type="button" onclick="document.getElementById('pay-modal').style.display='none'" class="btn" style="background:#eee;color:#333">Отмена</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<!-- МОДАЛКА: Редактирование выплаты -->
+<div id="edit-pay-modal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center">
+<div style="background:#fff;border-radius:12px;padding:24px;width:360px">
+  <h3 style="margin-bottom:14px">✏️ Редактировать выплату</h3>
+  <form method="POST" id="ep-form">
+    <input type="hidden" name="month" value="{{ month }}">
+    <input type="hidden" name="year" value="{{ year }}">
+    <div class="fg"><label>Дата</label><input type="date" name="pay_date" id="ep-date" required></div>
+    <div class="fg"><label>Тип</label>
+      <select name="pay_type" id="ep-type"><option value="аванс">Аванс</option><option value="основная">Основная</option><option value="бонус">Бонус</option></select>
+    </div>
+    <div class="fg"><label>Сумма ₽</label><input type="number" name="amount" id="ep-amount" step="1" required></div>
+    <div class="fg"><label>Примечание</label><input name="comment" id="ep-comment"></div>
+    <div style="display:flex;gap:10px;margin-top:10px">
+      <button type="submit" class="btn btn-p">💾 Сохранить</button>
+      <button type="button" onclick="document.getElementById('edit-pay-modal').style.display='none'" class="btn" style="background:#eee;color:#333">Отмена</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<script>
+function showPay(id, name){
+  document.getElementById('m-emp-id').value = id;
+  document.getElementById('m-name').value = name;
+  document.getElementById('m-pay-type').value = 'основная';
+  document.getElementById('m-amount').value = '';
+  document.getElementById('m-comment').value = '';
+  document.getElementById('pay-modal').style.display = 'flex';
+}
+function showPayBonus(id, name, amount){
+  document.getElementById('m-emp-id').value = id;
+  document.getElementById('m-name').value = name;
+  document.getElementById('m-pay-type').value = 'бонус';
+  document.getElementById('m-amount').value = amount;
+  document.getElementById('m-comment').value = '';
+  document.getElementById('pay-modal').style.display = 'flex';
+}
+function editPayment(id,date,empId,type,amount,comment){
+  document.getElementById('ep-form').action='/salary/pay/'+id+'/edit';
+  document.getElementById('ep-date').value=date;
+  document.getElementById('ep-type').value=type;
+  document.getElementById('ep-amount').value=amount;
+  document.getElementById('ep-comment').value=comment;
+  document.getElementById('edit-pay-modal').style.display='flex';
+}
+</script>
+{% endblock %}

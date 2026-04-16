@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ЗП — {{ emp.name }}</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#f0f2f5;padding:16px;font-size:14px}
+.card{background:#fff;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.08);padding:16px;margin-bottom:14px}
+h1{color:#1f3864;margin-bottom:4px}.sub{color:#888;font-size:13px;margin-bottom:14px}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.sc{background:#fff;border-radius:10px;padding:12px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.v{font-size:18px;font-weight:bold;color:#1f3864}.l{font-size:11px;color:#888;margin-top:2px}
+.green .v{color:#375623}.orange .v{color:#c55a11}.mp{color:#375623}.mn{color:#c00}
+table{width:100%;border-collapse:collapse}
+th{background:#1f3864;color:#fff;padding:7px 8px;text-align:left;font-size:12px}
+td{padding:7px 8px;border-bottom:1px solid #eee;font-size:13px}
+.money{font-weight:bold;color:#1f3864}
+.btn{display:inline-block;padding:6px 14px;border-radius:6px;border:none;cursor:pointer;font-size:13px;font-weight:bold;text-decoration:none;background:#2e75b6;color:#fff}
+select,input{padding:6px 10px;border:1px solid #ccc;border-radius:6px;font-size:13px}
+.role-badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:bold}
+.rb-maker{background:#deeaf1;color:#1f3864}
+.rb-inst{background:#e2efda;color:#375623}
+.rb-helper{background:#fff2cc;color:#7d6608}
+.rb-measurer{background:#fce4d6;color:#843c0c}
+</style>
+</head>
+<body>
+<div class="card" style="text-align:center;padding:24px 16px">
+  <div style="font-size:14px;color:#888;margin-bottom:6px">👤 {{ emp.name }} &nbsp;·&nbsp; {{ emp.role }}</div>
+  {% if data and data.salary_total > 0 %}
+  <div style="font-size:14px;font-weight:500;color:#888;margin-bottom:8px">{{ month_name }} {{ year }}</div>
+  <div style="font-size:15px;color:#375623;font-weight:500;margin-bottom:4px">👉 Ты заработал за месяц:</div>
+  <div style="font-size:48px;font-weight:bold;color:#375623;line-height:1.1">{{ "{:,.0f}".format(data.salary_total) }} ₽</div>
+  {% if data.bonus > 0 %}
+  <div style="font-size:16px;color:#375623;margin-top:6px">+ бонус: {{ "{:,.0f}".format(data.bonus) }} ₽</div>
+  {% endif %}
+  {% if data.salary_to_pay > 0 %}
+  <div style="font-size:18px;color:#c55a11;margin-top:8px">К выплате: <b>{{ "{:,.0f}".format(data.salary_to_pay) }} ₽</b></div>
+  {% else %}
+  <div style="font-size:16px;color:#375623;margin-top:8px">✅ ЗП выплачена полностью</div>
+  {% endif %}
+  {% else %}
+  <div style="font-size:22px;color:#888;margin-top:8px">{{ month_name }} {{ year }} — нет начислений</div>
+  {% endif %}
+  <form method="GET" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:16px">
+    <select name="month">{% for m in months %}<option value="{{ loop.index }}" {% if loop.index==month %}selected{% endif %}>{{ m }}</option>{% endfor %}</select>
+    <input type="number" name="year" value="{{ year }}" style="width:80px">
+    <button type="submit" class="btn">Показать</button>
+  </form>
+</div>
+
+{% if data %}
+<div class="stat-grid">
+  <div class="sc"><div class="v">{% if data.base %}{{ "{:,.0f}".format(data.base) }}{% else %}—{% endif %} ₽</div><div class="l">Оклад</div></div>
+  <div class="sc"><div class="v">{{ "{:,.0f}".format(data.zm) }} ₽</div><div class="l">Изготовление</div></div>
+  <div class="sc"><div class="v">{{ "{:,.0f}".format(data.zu) }} ₽</div><div class="l">Установка</div></div>
+  <div class="sc"><div class="v">{{ "{:,.0f}".format(data.zh) }} ₽</div><div class="l">Помощник</div></div>
+  <div class="sc"><div class="v">{{ "{:,.0f}".format(data.zmeas) }} ₽</div><div class="l">Замеры</div></div>
+  {% if data.zextra and data.zextra > 0 %}
+  <div class="sc orange"><div class="v">{{ "{:,.0f}".format(data.zextra) }} ₽</div><div class="l">Реставрация</div></div>
+  {% endif %}
+  <div class="sc" style="border:2px solid #1f3864"><div class="v" style="font-size:22px">{{ "{:,.0f}".format(data.salary_total) }} ₽</div><div class="l">ИТОГО ЗП</div></div>
+  <div class="sc orange"><div class="v">{{ "{:,.0f}".format(data.salary_to_pay) }} ₽</div><div class="l">К выплате (ЗП)</div></div>
+</div>
+
+{% if data.bonus > 0 %}
+<div class="card" style="border:2px solid #375623;background:#f0fff4">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <div>
+      <div style="font-size:13px;color:#888">🏆 Бонус (отдельно, в конце месяца)</div>
+      <div style="font-size:28px;font-weight:bold;color:#375623">{{ "{:,.0f}".format(data.bonus) }} ₽</div>
+    </div>
+    <div style="text-align:right">
+      {% if data.paid_bonus > 0 %}<div style="font-size:13px;color:#2e75b6">Выплачено: {{ "{:,.0f}".format(data.paid_bonus) }}₽</div>{% endif %}
+      {% if data.bonus_to_pay > 0 %}
+      <div style="font-size:16px;font-weight:bold;color:#c55a11">К выплате: {{ "{:,.0f}".format(data.bonus_to_pay) }}₽</div>
+      {% else %}
+      <div style="color:#375623">✅ Выплачен</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if penalties %}
+<div class="card" style="border-left:4px solid #c55a11;background:#fff8f0">
+  <b>⚠️ Штрафы снизили бонусный фонд:</b>
+  {% for p in penalties %}<div style="margin-top:4px;font-size:13px;color:#666">— {{ p.reason }}: −{{ p.pct }}%{% if p.comment %} ({{ p.comment }}){% endif %}</div>{% endfor %}
+</div>
+{% endif %}
+
+{% if data.paid_adv > 0 or data.paid_main > 0 %}
+<div class="card">
+  <b>💵 Выплачено в этом месяце:</b>
+  {% if data.paid_adv > 0 %}<span style="margin-left:10px">Аванс: <b>{{ "{:,.0f}".format(data.paid_adv) }}₽</b></span>{% endif %}
+  {% if data.paid_main > 0 %}<span style="margin-left:10px">Основная: <b>{{ "{:,.0f}".format(data.paid_main) }}₽</b></span>{% endif %}
+</div>
+{% endif %}
+{% endif %}
+
+<!-- Детали по заказам -->
+{% if my_elements or helper_els %}
+<div class="card">
+<b style="display:block;margin-bottom:10px">📋 Мои работы в {{ month_name }}</b>
+<table>
+<thead><tr><th>Заказ</th><th>Клиент</th><th>Изделие</th><th>Роль</th><th>Материал / Артикул</th><th>ЗП считается за</th><th>ЗП ₽</th></tr></thead>
+<tbody>
+{% for el in my_elements %}
+{% set my_zp = 0 %}
+{% set my_role = '' %}
+{% if el.maker_id == eid %}{% set my_zp = el.zp_maker or 0 %}{% set my_role = 'изготовитель' %}{% endif %}
+{% if el.installer_id == eid %}{% set my_zp = my_zp + (el.zp_installer or 0) %}{% set my_role = my_role + ' установщик' if my_role else 'установщик' %}{% endif %}
+{% if el.measurer_id == eid %}{% set my_zp = my_zp + (el.zp_measurer or 0) %}{% set my_role = my_role + ' замерщик' if my_role else 'замерщик' %}{% endif %}
+{% if my_zp > 0 or my_role %}
+<tr>
+  <td><b>{{ el.number }}</b></td>
+  <td>{{ el.client }}</td>
+  <td>{{ el.product_type|capitalize }}{% if el.sink_type %} ({{ el.sink_type }}){% endif %}</td>
+  <td>
+    {% if 'изготовитель' in my_role %}<span class="role-badge rb-maker">Изгот.</span>{% endif %}
+    {% if 'установщик' in my_role %}<span class="role-badge rb-inst">Уст.</span>{% endif %}
+    {% if 'замерщик' in my_role %}<span class="role-badge rb-measurer">Замер</span>{% endif %}
+  </td>
+  <td><b>{{ el.material }}</b>{% if el.article %}<br><small style="color:#888">{{ el.article }}</small>{% endif %}</td>
+  <td style="color:#375623;font-size:12px">
+    {% if el.sheets_qty and el.sheets_qty > 0 %}
+      {% set sal_mm = el.sheets_qty * 3680 - (el.leftover_mm or 0) %}
+      {% if sal_mm > 0 %}
+        <b>{{ "%.0f"|format(sal_mm) }}мм</b>
+        <small style="color:#888">(= {{ "%.2f"|format(sal_mm/3680) }}л)</small>
+        {% if el.leftover_mm and el.leftover_mm > 0 %}
+        <br><small style="color:#aaa">{{ "%.2f"|format(el.sheets_qty) }}л − {{ el.leftover_mm }}мм ост.</small>
+        {% endif %}
+      {% else %}—{% endif %}
+    {% elif el.product_type == 'мойка' %}
+      <span style="color:#888">фикс.</span>
+    {% else %}—{% endif %}
+  </td>
+  <td class="money" style="color:{% if my_zp>0 %}#375623{% endif %}">{{ "{:,.0f}".format(my_zp) }} ₽</td>
+</tr>
+{% endif %}
+{% endfor %}
+{% for el in helper_els %}
+<tr>
+  <td><b>{{ el.number }}</b></td>
+  <td>{{ el.client }}</td>
+  <td>{{ el.product_type|capitalize }}</td>
+  <td><span class="role-badge rb-helper">Помощник</span></td>
+  <td>{{ el.material }}</td>
+  <td>{{ "%.2f"|format(el.sheets_qty or 0) }}л</td>
+  <td class="money">{{ "{:,.0f}".format((el.zp_helpers or 0)) }} <small style="color:#888">(общий пул)</small></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
+
+<!-- Доплаты -->
+{% if data and data.zextra and data.zextra > 0 %}
+<div class="card" style="border-left:4px solid #c55a11">
+<b style="display:block;margin-bottom:10px">💵 Реставрация / доп. работы в {{ month_name }}</b>
+{% if my_extras %}
+<table>
+<thead><tr><th>Заказ</th><th>Клиент</th><th>Сумма ₽</th><th>За что</th></tr></thead>
+<tbody>
+{% for ex in my_extras %}
+<tr>
+  <td><b>{{ ex.number }}</b></td>
+  <td>{{ ex.client }}</td>
+  <td class="money" style="color:#c55a11">{{ "{:,.0f}".format(ex.amount or 0) }} ₽</td>
+  <td>{{ ex.comment or '—' }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+<div style="font-size:14px;margin-top:8px">Итого: <b style="color:#c55a11">{{ "{:,.0f}".format(data.zextra) }} ₽</b></div>
+</div>
+{% endif %}
+
+<!-- Годовые итоги -->
+{% if yearly %}
+<div class="card">
+<b style="display:block;margin-bottom:10px">📅 {{ year }} год — итого: <span style="color:#1f3864">{{ "{:,.0f}".format(year_total) }} ₽</span></b>
+<table>
+<thead><tr><th>Месяц</th><th>Сдельная ₽</th><th>Начислено ₽</th><th>К выплате ₽</th></tr></thead>
+<tbody>
+{% for m in yearly %}
+<tr {% if m.total > 0 %}style="background:#f0fff4"{% endif %}>
+  <td>{{ m.month }}</td>
+  <td>{% if m.sdelnie > 0 %}<b>{{ "{:,.0f}".format(m.sdelnie) }}</b>{% else %}—{% endif %}</td>
+  <td>{% if m.total > 0 %}<b>{{ "{:,.0f}".format(m.total) }}</b>{% else %}—{% endif %}</td>
+  <td class="{% if m.to_pay > 0 %}mn{% elif m.total > 0 %}mp{% endif %}">{% if m.total > 0 %}{{ "{:,.0f}".format(m.to_pay) }}{% else %}—{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
+
+<!-- История выплат -->
+{% if history %}
+<div class="card">
+<b style="display:block;margin-bottom:10px">💵 История выплат</b>
+<table>
+<thead><tr><th>Дата</th><th>Тип</th><th>Сумма ₽</th><th>Примечание</th>{% if is_owner %}<th></th>{% endif %}</tr></thead>
+<tbody>
+{% for h in history %}
+<tr>
+  <td>{{ h.pay_date }}</td>
+  <td><span class="role-badge {% if h.pay_type=='бонус' %}rb-inst{% elif h.pay_type=='аванс' %}rb-helper{% else %}rb-maker{% endif %}">{{ h.pay_type }}</span></td>
+  <td class="money">{{ "{:,.0f}".format(h.amount or 0) }} ₽</td>
+  <td>{{ h.comment or '' }}</td>
+  {% if is_owner %}
+  <td style="display:flex;gap:4px">
+    <button onclick="editWorkerPay({{ h.id }},'{{ h.pay_date }}','{{ h.pay_type }}',{{ h.amount or 0 }},'{{ h.comment or '' }}')" class="btn btn-w btn-sm" style="padding:3px 8px;font-size:11px">✏️</button>
+    <form method="POST" action="/salary/pay/{{ h.id }}/delete_from_worker" onsubmit="return confirm('Удалить выплату?')">
+      <input type="hidden" name="month" value="{{ month }}"><input type="hidden" name="year" value="{{ year }}">
+      <button class="btn btn-d btn-sm" style="padding:3px 8px;font-size:11px">✕</button>
+    </form>
+  </td>
+  {% endif %}
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
+
+{% if is_owner %}
+<!-- Модалка редактирования выплаты (для собственника) -->
+<div id="edit-wp-modal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center">
+<div style="background:#fff;border-radius:12px;padding:24px;width:360px;max-width:95%">
+  <h3 style="margin-bottom:14px;color:#1f3864">✏️ Редактировать выплату</h3>
+  <form method="POST" id="ewp-form">
+    <input type="hidden" name="month" value="{{ month }}">
+    <input type="hidden" name="year" value="{{ year }}">
+    <div style="margin-bottom:10px"><label style="font-weight:bold;font-size:13px">Дата</label><input type="date" name="pay_date" id="ewp-date" required style="width:100%;padding:8px;border:1px solid #ccc;border-radius:6px;margin-top:4px"></div>
+    <div style="margin-bottom:10px"><label style="font-weight:bold;font-size:13px">Тип</label>
+      <select name="pay_type" id="ewp-type" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:6px;margin-top:4px"><option value="аванс">Аванс</option><option value="основная">Основная</option><option value="бонус">Бонус</option></select>
+    </div>
+    <div style="margin-bottom:10px"><label style="font-weight:bold;font-size:13px">Сумма ₽</label><input type="number" name="amount" id="ewp-amount" step="1" required style="width:100%;padding:8px;border:1px solid #ccc;border-radius:6px;margin-top:4px"></div>
+    <div style="margin-bottom:10px"><label style="font-weight:bold;font-size:13px">Примечание</label><input name="comment" id="ewp-comment" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:6px;margin-top:4px"></div>
+    <div style="display:flex;gap:10px;margin-top:14px">
+      <button type="submit" class="btn" style="background:#2e75b6;color:#fff">💾 Сохранить</button>
+      <button type="button" onclick="document.getElementById('edit-wp-modal').style.display='none'" class="btn" style="background:#eee;color:#333">Отмена</button>
+    </div>
+  </form>
+</div>
+</div>
+<script>
+function editWorkerPay(id,payDate,payType,amount,comment){
+  document.getElementById('ewp-form').action='/salary/pay/'+id+'/edit_from_worker';
+  document.getElementById('ewp-date').value=payDate;
+  document.getElementById('ewp-type').value=payType;
+  document.getElementById('ewp-amount').value=amount;
+  document.getElementById('ewp-comment').value=comment;
+  document.getElementById('edit-wp-modal').style.display='flex';
+}
+</script>
+{% endif %}
+</body>
+</html>

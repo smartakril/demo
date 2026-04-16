@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Вход — Производство камня</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#1f3864;min-height:100vh;display:flex;align-items:center;justify-content:center}
+.card{background:#fff;border-radius:14px;padding:40px;width:360px;box-shadow:0 8px 32px rgba(0,0,0,.3)}
+h2{color:#1f3864;margin-bottom:8px;font-size:22px;text-align:center}
+p{color:#888;text-align:center;margin-bottom:24px;font-size:14px}
+label{font-weight:bold;color:#444;font-size:13px;display:block;margin-bottom:6px}
+input{width:100%;padding:12px;border:1px solid #ccc;border-radius:8px;font-size:15px;margin-bottom:16px}
+input:focus{outline:none;border-color:#2e75b6}
+button{width:100%;padding:13px;background:#1f3864;color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:bold;cursor:pointer}
+button:hover{background:#2e75b6}
+.error{background:#f8d7da;color:#842029;padding:10px;border-radius:6px;margin-bottom:14px;font-size:13px;text-align:center}
+.logo{font-size:36px;text-align:center;margin-bottom:12px}
+</style></head><body>
+<div class="card">
+  <div class="logo">🪨</div>
+  <h2>Производство камня</h2>
+  <p>SmartAkril — система учёта</p>
+  {% if error %}<div class="error">{{ error }}</div>{% endif %}
+  <form method="POST">
+    <label>Пароль</label>
+    <input type="password" name="password" autofocus placeholder="Введите пароль">
+    <button type="submit">Войти →</button>
+  </form>
+  <div style="margin-top:20px;padding-top:16px;border-top:1px solid #eee;text-align:center">
+    <div style="font-size:12px;color:#888;margin-bottom:8px">Для ознакомления</div>
+    <form method="POST" style="margin:0">
+      <input type="hidden" name="password" value="demo">
+      <button type="submit" style="background:#2e75b6;padding:10px">🎬 Войти в ДЕМО-версию</button>
+    </form>
+    <div style="font-size:11px;color:#aaa;margin-top:8px">Пароль демо: <b>demo</b></div>
+  </div>
+</div>
+</body></html>

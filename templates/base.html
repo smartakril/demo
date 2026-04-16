@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Производство камня</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#f0f2f5;color:#222;font-size:14px}
+nav{background:#1f3864;color:#fff;padding:0 20px;display:flex;align-items:center;gap:0;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+nav a{color:#cdd5e0;text-decoration:none;padding:14px 14px;display:block;transition:background .2s;font-size:13px}
+nav a:hover,nav a.active{background:#2e75b6;color:#fff}
+nav .logo{font-weight:bold;font-size:15px;padding:14px 16px 14px 0;color:#fff;border-right:1px solid #2e75b6;margin-right:6px}
+nav .spacer{flex:1}
+.container{max-width:1400px;margin:0 auto;padding:20px}
+.page-title{font-size:22px;font-weight:bold;color:#1f3864;margin-bottom:20px}
+.card{background:#fff;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.08);padding:20px;margin-bottom:16px}
+.card-title{font-size:16px;font-weight:bold;color:#1f3864;margin-bottom:16px;padding-bottom:10px;border-bottom:2px solid #deeaf1}
+table{width:100%;border-collapse:collapse}
+th{background:#1f3864;color:#fff;padding:10px 12px;text-align:left;font-size:12px;font-weight:bold}
+td{padding:9px 12px;border-bottom:1px solid #eee;vertical-align:middle}
+tr:hover td{background:#f8f9ff}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:bold}
+.badge-work{background:#fff3cd;color:#856404}
+.badge-mount{background:#cfe2ff;color:#084298}
+.badge-closed{background:#d1e7dd;color:#0a3622}
+.badge-draft{background:#e2e3e5;color:#41464b}
+.badge-cancel{background:#f8d7da;color:#842029}
+.btn{display:inline-block;padding:8px 18px;border-radius:6px;border:none;cursor:pointer;font-size:13px;font-weight:bold;text-decoration:none;transition:all .2s}
+.btn-primary{background:#2e75b6;color:#fff}.btn-primary:hover{background:#1f5a96}
+.btn-success{background:#375623;color:#fff}.btn-success:hover{background:#2a4019}
+.btn-danger{background:#c55a11;color:#fff}.btn-danger:hover{background:#a04a0e}
+.btn-warning{background:#ffc107;color:#000}.btn-warning:hover{background:#e0a800}
+.btn-sm{padding:5px 12px;font-size:12px}
+form input,form select{padding:8px 12px;border:1px solid #ccc;border-radius:6px;font-size:13px;margin-top:4px;width:100%}
+form input:focus,form select:focus{outline:none;border-color:#2e75b6;box-shadow:0 0 0 2px rgba(46,117,182,.2)}
+.form-group{margin-bottom:14px}
+.form-group label{font-weight:bold;color:#444;font-size:13px}
+.form-row{display:grid;gap:12px}
+.form-row-2{grid-template-columns:1fr 1fr}
+.form-row-3{grid-template-columns:1fr 1fr 1fr}
+.form-row-4{grid-template-columns:1fr 1fr 1fr 1fr}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px}
+.stat-card{background:#fff;border-radius:10px;padding:16px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.stat-card .value{font-size:22px;font-weight:bold;color:#1f3864}
+.stat-card .label{font-size:12px;color:#888;margin-top:4px}
+.stat-card.green .value{color:#375623}
+.stat-card.orange .value{color:#c55a11}
+.stat-card.red .value{color:#842029}
+.alert{padding:12px 16px;border-radius:6px;margin-bottom:16px;font-size:13px}
+.alert-danger{background:#f8d7da;color:#842029;border:1px solid #f5c2c7}
+.money{font-weight:bold;color:#1f3864}
+.money-positive{color:#375623;font-weight:bold}
+.money-negative{color:#842029;font-weight:bold}
+.section-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px}
+@media(max-width:768px){.form-row-2,.form-row-3,.form-row-4{grid-template-columns:1fr}nav{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+{% if is_demo %}
+<div style="background:linear-gradient(90deg,#c55a11,#e8a838);color:#fff;padding:8px 20px;text-align:center;font-weight:bold;font-size:13px;letter-spacing:0.5px">
+  🎬 ДЕМО-ВЕРСИЯ · Данные тестовые · <a href="https://github.com/smartakril/stone_app" style="color:#fff;text-decoration:underline">Узнать о полной версии</a>
+</div>
+{% endif %}
+<nav>
+  <span class="logo">🪨 Камень</span>
+  <a href="/orders" class="{% if request.path.startswith('/orders') %}active{% endif %}">📋 Заказы</a>
+  <a href="/salary" class="{% if request.path=='/salary' %}active{% endif %}">💰 Зарплата</a>
+  <a href="/materials" class="{% if request.path=='/materials' %}active{% endif %}">📦 Материалы</a>
+  <a href="/report" class="{% if request.path=='/report' %}active{% endif %}">📊 Отчёт</a>
+  <a href="/employees" class="{% if request.path=='/employees' %}active{% endif %}">👥 Сотрудники</a>
+  <a href="/guide" {% if request.path=="/guide" %}class="active"{% endif %}>📖 Инструкция</a>
+  <a href="/settings" class="{% if request.path=='/settings' %}active{% endif %}">⚙️ Настройки</a>
+  <a href="/stone_brands" class="{% if request.path=='/stone_brands' %}active{% endif %}" style="font-size:12px">🪨 Камень</a>
+  <span class="spacer"></span>
+  <a href="/worker" style="color:#aaa;font-size:12px">👤 Моя ЗП</a>
+  <a href="/logout" style="color:#aaa;font-size:12px">Выйти</a>
+</nav>
+<div class="container">
+{% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}{% for cat,msg in messages %}<div class="alert {% if cat=='success' %}alert-s{% else %}alert-d{% endif %}" style="margin:10px 20px">{{ msg }}</div>{% endfor %}{% endif %}{% endwith %}
+{% block content %}{% endblock %}
+</div>
+</body></html>

@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="sh">
+  <div class="page-title">📋 Заказы</div>
+  <a href="/orders/new" class="btn btn-p">+ Новый заказ</a>
+</div>
+
+{% if overdue_count > 0 %}
+<div style="background:#fff3f3;border:1px solid #ffcccc;border-radius:8px;padding:12px 16px;margin-bottom:12px;display:flex;align-items:center;gap:10px">
+  <span style="font-size:20px">⚠️</span>
+  <span><b>{{ overdue_count }} заказ(ов) просрочено!</b> Дата сдачи уже прошла.</span>
+  <a href="/orders?status=В работе" class="btn btn-d btn-sm" style="margin-left:auto">Показать</a>
+</div>
+{% endif %}
+
+<!-- Поиск и фильтр -->
+<div class="card" style="padding:12px">
+<form method="GET" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+  <div class="fg" style="margin:0;flex:1;min-width:200px">
+    <label style="font-size:12px;color:#888">Поиск (№, клиент, адрес)</label>
+    <input name="q" value="{{ search }}" placeholder="Начните вводить..." style="margin-top:2px">
+  </div>
+  <div class="fg" style="margin:0">
+    <label style="font-size:12px;color:#888">Статус</label>
+    <select name="status" style="margin-top:2px;width:160px">
+      <option value="">— Все —</option>
+      <option value="!closed" {% if status_f=='!closed' %}selected{% endif %} style="font-weight:bold">⚡ Кроме закрытых</option>
+      {% for s in statuses %}
+      <option value="{{ s }}" {% if status_f==s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button type="submit" class="btn btn-p">🔍 Найти</button>
+  {% if search or status_f %}
+  <a href="/orders" class="btn" style="background:#eee;color:#333">✕ Сбросить</a>
+  {% endif %}
+</form>
+</div>
+
+{% if overdue_count > 0 %}
+<div class="alert alert-d" style="display:flex;align-items:center;justify-content:space-between">
+  <span>⚠️ <b>{{ overdue_count }} заказ(ов) просрочено</b> — дата сдачи прошла</span>
+  <a href="/orders?status=В работе" class="btn btn-d btn-sm">Показать</a>
+</div>
+{% endif %}
+<div class="card">
+<table>
+<thead><tr>
+  <th>№</th><th>Дата</th><th>Сдача</th><th>Клиент</th><th>Статус</th>
+  <th>Цена ₽</th><th>Оплачено ₽</th><th>Долг ₽</th><th>Маржа ₽</th><th></th>
+</tr></thead>
+<tbody>
+{% for o in orders %}
+{% set price = o.price_total or 0 %}
+{% set debt = price - (o.paid or 0) %}
+{% set margin = price - (o.total_mat or 0) - (o.total_zp or 0) - (o.total_cons or 0) - (o.total_extras or 0) - (o.delivery_cost or 0) - (o.transport_cost or 0) %}
+{% set overdue = o.agreed_date and o.agreed_date < today and o.status not in ('Закрыт','Отменён') %}
+<tr {% if o.status=='Закрыт' %}style="opacity:.65;background:#f5f5f5"
+    {% elif o.status=='Монтаж сделан' %}style="background:#f0fff4"
+    {% elif overdue %}style="background:#fff5f5"{% endif %}>
+  <td>
+    <a href="/orders/{{ o.id }}" style="color:#2e75b6;font-weight:bold">{{ o.number }}</a>
+    {% if overdue %}<br><small style="color:#c00">⚠️ просрочка</small>{% endif %}
+  </td>
+  <td style="font-size:12px">{{ o.created_date }}</td>
+  <td style="font-size:12px">{{ o.agreed_date or '—' }}</td>
+  <td>
+    <b>{{ o.client }}</b>
+    {% if o.address %}<br><small style="color:#888">{{ o.address[:30] }}</small>{% endif %}
+  </td>
+  <td>
+    {% if o.status=='В работе' %}<span class="badge bw">В работе</span>
+    {% elif o.status=='Материал получен' %}<span class="badge bw" style="background:#e8f0fe;color:#1a5276">📦 Материал</span>
+    {% elif o.status=='Монтаж сделан' %}<span class="badge bc">🔨 Монтаж</span>
+    {% elif o.status=='Закрыт' %}<span class="badge bc">✅ Закрыт</span>
+    {% elif o.status=='Отменён' %}<span class="badge bx">Отменён</span>
+    {% else %}<span class="badge bd">{{ o.status }}</span>{% endif %}
+  </td>
+  <td class="money">{{ "{:,.0f}".format(price) }}</td>
+  <td style="color:#375623;font-weight:bold">{{ "{:,.0f}".format(o.paid or 0) }}</td>
+  <td class="{% if debt>0 %}mn{% endif %}">{{ "{:,.0f}".format(debt) }}</td>
+  <td class="{% if margin>=0 %}mp{% else %}mn{% endif %}">{{ "{:,.0f}".format(margin) }}</td>
+  <td style="display:flex;gap:4px">
+    <a href="/orders/{{ o.id }}" class="btn btn-sm btn-p">Открыть</a>
+    <button onclick="confirmDelete({{ o.id }},'{{ o.number }}')" class="btn btn-sm btn-d">🗑</button>
+  </td>
+</tr>
+{% else %}
+<tr><td colspan="10" style="text-align:center;color:#888;padding:30px">
+  {% if search or status_f %}Ничего не найдено{% else %}Заказов пока нет{% endif %}
+</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+
+<div id="del-modal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.6);z-index:1000;align-items:center;justify-content:center">
+<div style="background:#fff;border-radius:12px;padding:28px;width:380px;max-width:95%;text-align:center">
+  <div style="font-size:40px;margin-bottom:10px">⚠️</div>
+  <h3 style="margin-bottom:8px;color:#c00">Удалить заказ?</h3>
+  <p id="del-text" style="color:#555;margin-bottom:20px"></p>
+  <p style="color:#888;font-size:12px;margin-bottom:20px">Это действие нельзя отменить. Все элементы, оплаты и материалы заказа будут удалены.</p>
+  <form method="POST" id="del-form">
+    <div style="display:flex;gap:10px;justify-content:center">
+      <button type="submit" class="btn btn-d">🗑 Удалить навсегда</button>
+      <button type="button" onclick="document.getElementById('del-modal').style.display='none'" class="btn" style="background:#eee;color:#333">Отмена</button>
+    </div>
+  </form>
+</div>
+</div>
+<script>
+function confirmDelete(id, num){
+  document.getElementById('del-form').action='/orders/'+id+'/delete';
+  document.getElementById('del-text').textContent='Заказ '+num+' будет удалён безвозвратно.';
+  document.getElementById('del-modal').style.display='flex';
+}
+</script>
+{% endblock %}

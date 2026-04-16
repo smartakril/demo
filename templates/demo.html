@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-title">🎯 Демо-данные</div>
+<div class="card">
+{% if orders_count > 0 %}
+<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:16px;margin-bottom:16px">
+  ⚠️ В базе уже есть <b>{{ orders_count }} заказов</b>. Загрузка демо недоступна — она только для пустой базы.
+</div>
+<a href="/orders" class="btn btn-p">← К заказам</a>
+{% else %}
+<p style="margin-bottom:16px;color:#555">Загрузит 5 тестовых заказов с реалистичными данными — клиенты, материалы, оплаты, элементы, ЗП.</p>
+<div style="background:#f0fff4;border:1px solid #c8e6c9;border-radius:8px;padding:14px;margin-bottom:16px;font-size:13px">
+  <b>Что будет загружено:</b><br>
+  • 5 заказов (3 завершённых, 2 в работе)<br>
+  • Материалы: акрил SSA340, кварц IQ5001 и другие<br>
+  • Оплаты от клиентов<br>
+  • Элементы с распределением ЗП
+</div>
+<form method="POST" action="/demo/load">
+  <button type="submit" class="btn btn-p" style="font-size:16px;padding:12px 24px">🚀 Загрузить демо-данные</button>
+</form>
+{% endif %}
+</div>
+{% endblock %}

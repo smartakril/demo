@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="sh">
+  <div class="page-title">✏️ Редактировать элемент — заказ {{ order.number }}</div>
+  <a href="/orders/{{ order.id }}" class="btn" style="background:#eee;color:#333">← Назад</a>
+</div>
+<div class="card">
+{% if order.status in ("Монтаж сделан","Закрыт") %}
+<div style="background:#e8f5e9;border:1px solid #a5d6a7;padding:10px;border-radius:8px;margin-bottom:14px">🔒 <b>ЗП зафиксирована</b> — только данные (не ЗП) можно изменить.</div>
+{% endif %}
+<form method="POST">
+  <div class="fr fr4">
+    <div class="fg"><label>Материал</label>
+      <select name="material" onchange="this.form.slab_type&&toggleSlab(this.value)">
+        {% for m in ['акрил','кварц','керамика'] %}
+        <option value="{{ m }}" {% if el.material==m %}selected{% endif %}>{{ m|capitalize }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="fg"><label>Изделие</label>
+      <select name="product_type" onchange="document.getElementById('se').style.display=this.value=='мойка'?'block':'none'">
+        {% for p in product_types %}
+        <option value="{{ p }}" {% if el.product_type==p %}selected{% endif %}>{{ p|capitalize }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="fg" id="slab_edit"><label>Размер плиты кварца</label>
+      <select name="slab_type">
+        {% for s in quartz_slabs %}
+        <option value="{{ s }}" {% if (el.slab_type or 'Jumbo 3200×1600')==s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="fg"><label>Артикул камня</label>
+      <input name="article" value="{{ el.article or '' }}" placeholder="SSA340..." list="art_list2">
+      <datalist id="art_list2">{% for a in order_articles %}<option value="{{ a }}">{% endfor %}</datalist>
+    </div>
+  </div>
+  <div id="se" style="display:{% if el.product_type=='мойка' %}block{% else %}none{% endif %}">
+    <div class="fg"><label>Тип мойки</label>
+      <select name="sink_type">
+        {% for s in ['стандарт','вега','сложная','щелевая'] %}
+        <option value="{{ s }}" {% if el.sink_type==s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="fr fr5" style="background:#f0f7ff;padding:10px;border-radius:8px;margin-bottom:10px">
+    <div class="fg">
+      <label>Новых листов</label>
+      <input type="hidden" name="sheets_full" value="{{ el.sheets_full or 0 }}">
+      <input type="hidden" name="sheets_mm" value="{{ el.sheets_mm or 0 }}">
+      <input type="number" name="sheets_qty"
+        value="{{ el.sheets_qty if el.sheets_qty and el.sheets_qty > 0 else ((el.sheets_full or 0) + (el.sheets_mm or 0)/3680)|round(2) }}"
+        min="0" step="0.25" style="font-size:18px;font-weight:bold;border:2px solid #2e75b6">
+      <small style="color:#888">0.25=¼ &nbsp; 0.5=½ &nbsp; 1.0=целый</small>
+    </div>
+    <div class="fg">
+      <label>Из остатка (мм)</label>
+      <input type="number" name="from_leftover_mm" value="{{ el.from_leftover_mm or 0 }}" min="0" style="font-size:16px;border:2px solid #e8a838">
+      <small style="color:#888">кусок от предыдущего элемента</small>
+    </div>
+    <div class="fg">
+      <label>Остаток (мм)</label>
+      <input type="number" name="leftover_mm" value="{{ el.leftover_mm or 0 }}" min="0" max="3680" style="font-size:16px">
+      <small style="color:#888">сколько мм осталось</small>
+    </div>
+    <div class="fg"><label>Тип монтажа</label>
+      <select name="mount_type">
+        {% for m in ['штат','подряд','не нужен'] %}
+        <option value="{{ m }}" {% if el.mount_type==m %}selected{% endif %}>{{ m }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="fg"><label>Нестандарт ₽</label>
+      <input type="number" name="nonstandard_cost" value="{{ el.nonstandard_cost or 0 }}" step="1">
+    </div>
+  </div>
+  <div class="fr fr4">
+    <div class="fg"><label>Изготовитель</label>
+      <select name="maker_id"><option value="">— —</option>
+        {% for e in employees %}<option value="{{ e.id }}" {% if el.maker_id==e.id %}selected{% endif %}>{{ e.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="fg"><label>Установщик</label>
+      <select name="installer_id"><option value="">— —</option>
+        {% for e in employees %}<option value="{{ e.id }}" {% if el.installer_id==e.id %}selected{% endif %}>{{ e.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="fg"><label>Замерщик</label>
+      <select name="measurer_id"><option value="">— —</option>
+        {% for e in employees %}<option value="{{ e.id }}" {% if el.measurer_id==e.id %}selected{% endif %}>{{ e.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="fg"><label>Помощники (Ctrl = несколько)</label>
+      <select name="helper_ids" multiple style="height:90px" id="helpers-sel">
+        {% for e in employees %}<option value="{{ e.id }}" {% if e.id in hids %}selected{% endif %}>{{ e.name }}</option>{% endfor %}
+      </select>
+      <button type="button" onclick="document.querySelectorAll('#helpers-sel option').forEach(o=>o.selected=false)" style="margin-top:4px;padding:3px 10px;font-size:12px;border:1px solid #ccc;border-radius:4px;cursor:pointer;background:#f5f5f5">✕ Убрать всех помощников</button>
+    </div>
+  </div>
+  <div class="fr fr5">
+    <div class="fg"><label>Радиусов</label><input type="number" name="radius_count" value="{{ el.radius_count or 0 }}" min="0"></div>
+    <div class="fg"><label>Фаска 1 (м.п.)</label><input type="number" name="bevel1" value="{{ el.bevel1 or 0 }}" step="0.1"></div>
+    <div class="fg"><label>Фаска 2 (м.п.)</label><input type="number" name="bevel2" value="{{ el.bevel2 or 0 }}" step="0.1"></div>
+    <div class="fg"><label>Проточек</label><input type="number" name="groove_count" value="{{ el.groove_count or 0 }}" min="0"></div>
+    <div class="fg"><label>Глянец (м.п.)</label><input type="number" name="gloss" value="{{ el.gloss or 0 }}" step="0.1"></div>
+  </div>
+  <div style="background:#f0f7ff;padding:12px;border-radius:8px;margin-bottom:16px;font-size:13px">
+    <b>Текущая ЗП (пересчитается при сохранении):</b><br>
+    Изгот: {{ "{:,.0f}".format(el.zp_maker or 0) }} ₽ |
+    Уст: {{ "{:,.0f}".format(el.zp_installer or 0) }} ₽ |
+    Пом: {{ "{:,.0f}".format(el.zp_helpers or 0) }} ₽ |
+    Доп: {{ "{:,.0f}".format(el.zp_extra or 0) }} ₽ |
+    Замер: {{ "{:,.0f}".format(el.zp_measurer or 0) }} ₽
+    {% set uq = el.sheets_qty if el.sheets_qty and el.sheets_qty > 0 else ((el.sheets_full or 0) + (el.sheets_mm or 0)/3680) %}
+    {% set flmm = el.from_leftover_mm or 0 %}
+    {% set total_mm = uq * 3680 + flmm %}
+    {% set used_mm = total_mm - (el.leftover_mm or 0) %}
+    {% if total_mm > 0 %}
+    <br><span style="color:#666">Использовано: {{ "%.0f"|format(used_mm) }}мм = {{ "%.3f"|format(used_mm/3680) }}л
+      ({% if uq > 0 %}{{ "%.0f"|format(uq*3680) }}мм из листов{% endif %}{% if flmm > 0 %}{% if uq > 0 %} + {% endif %}{{ flmm }}мм из остатка{% endif %}{% if el.leftover_mm and el.leftover_mm > 0 %} − {{ el.leftover_mm }}мм ост{% endif %})
+    </span>
+    {% endif %}
+  </div>
+  <div style="display:flex;gap:10px">
+    <button type="submit" class="btn btn-p">💾 Сохранить</button>
+    <a href="/orders/{{ order.id }}" class="btn" style="background:#eee;color:#333">Отмена</a>
+  </div>
+</form>
+</div>
+{% endblock %}

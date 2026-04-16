@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Заказ {{ order.number }}</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Arial,sans-serif;font-size:13px;color:#000;padding:20px}
+h1{font-size:18px;margin-bottom:4px}
+.sub{color:#555;margin-bottom:16px;font-size:12px}
+table{width:100%;border-collapse:collapse;margin-bottom:14px}
+th{background:#1f3864;color:#fff;padding:6px 8px;text-align:left;font-size:11px}
+td{padding:5px 8px;border-bottom:1px solid #ddd;font-size:12px}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.info-item{padding:8px;background:#f5f5f5;border-radius:4px}
+.info-item label{font-size:10px;color:#888;display:block}
+.info-item span{font-weight:bold}
+.section{font-weight:bold;font-size:14px;color:#1f3864;margin:14px 0 6px;border-bottom:2px solid #1f3864;padding-bottom:4px}
+.total-row td{font-weight:bold;background:#f5f5f5}
+.footer{margin-top:30px;padding-top:12px;border-top:1px solid #ddd;font-size:11px;color:#888;display:flex;justify-content:space-between}
+@media print{
+  body{padding:10px}
+  button{display:none}
+  .no-print{display:none}
+}
+</style>
+</head>
+<body>
+<div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:16px">
+  <div>
+    <h1>🪨 SmartAkril — Заказ {{ order.number }}</h1>
+    <div class="sub">Дата: {{ order.created_date }} | Клиент: {{ order.client }}</div>
+  </div>
+  <div class="no-print">
+    <button onclick="window.print()" style="padding:8px 16px;background:#1f3864;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px">🖨 Печать</button>
+    <button onclick="window.close()" style="padding:8px 16px;background:#eee;border:none;border-radius:6px;cursor:pointer;font-size:13px;margin-left:8px">✕ Закрыть</button>
+  </div>
+</div>
+
+<div class="info-grid">
+  <div class="info-item"><label>Клиент</label><span>{{ order.client }}</span></div>
+  <div class="info-item"><label>Телефон</label><span>{{ order.phone or '—' }}</span></div>
+  <div class="info-item"><label>Адрес</label><span>{{ order.address or '—' }}</span></div>
+  <div class="info-item"><label>Статус</label><span>{{ order.status }}</span></div>
+  <div class="info-item"><label>Дата создания</label><span>{{ order.created_date }}</span></div>
+  <div class="info-item"><label>Дата сдачи</label><span>{{ order.agreed_date or '—' }}</span></div>
+</div>
+
+{% if order.comment %}
+<div style="padding:8px;background:#f0f7ff;border-radius:4px;margin-bottom:14px;font-size:12px">
+  <b>Комментарий:</b> {{ order.comment }}
+</div>
+{% endif %}
+
+<div class="section">🔧 Изделия</div>
+<table>
+<thead><tr><th>Материал</th><th>Изделие</th><th>Артикул</th><th>Потрачено</th><th>Изготовитель</th><th>Установщик</th></tr></thead>
+<tbody>
+{% for el in elements %}
+<tr>
+  <td>{{ el.material }}</td>
+  <td>{{ el.product_type }}{% if el.sink_type %} ({{ el.sink_type }}){% endif %}</td>
+  <td>{{ el.article or '—' }}</td>
+  <td>{% if el.sheets_qty and el.sheets_qty > 0 %}{{ "%.2f"|format(el.sheets_qty) }}л{% if el.leftover_mm %} (ост. {{ el.leftover_mm }}мм){% endif %}{% else %}—{% endif %}</td>
+  <td>{{ el.maker_name or '—' }}</td>
+  <td>{{ el.installer_name or '—' }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+
+<div class="section">💳 Оплаты</div>
+<table>
+<thead><tr><th>Дата</th><th>Сумма</th><th>Способ</th><th>Комментарий</th></tr></thead>
+<tbody>
+{% for p in opays %}
+<tr><td>{{ p.pay_date }}</td><td><b>{{ "{:,.0f}".format(p.amount or 0) }} ₽</b></td><td>{{ p.method }}</td><td>{{ p.comment or '' }}</td></tr>
+{% endfor %}
+<tr class="total-row"><td colspan="1">Итого оплачено:</td><td><b>{{ "{:,.0f}".format(total_paid) }} ₽</b></td><td colspan="2">Итого по заказу: <b>{{ "{:,.0f}".format(order.price_total or 0) }} ₽</b></td></tr>
+</tbody>
+</table>
+
+{% if consumables %}
+<div class="section">🧴 Расходники</div>
+<table>
+<thead><tr><th>Название</th><th>Кол-во</th><th>Ед.</th><th>Цена</th><th>Сумма</th></tr></thead>
+<tbody>
+{% for c in consumables %}
+<tr><td>{{ c.name }}</td><td>{{ c.qty }}</td><td>{{ c.unit }}</td>
+<td>{{ "{:,.0f}".format(c.price or 0) }} ₽</td>
+<td>{{ "{:,.0f}".format((c.qty or 0)*(c.price or 0)) }} ₽</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+
+{% if extras %}
+<div class="section">💵 Реставрация / доп. работы</div>
+<table>
+<thead><tr><th>Сотрудник</th><th>Сумма</th><th>За что</th></tr></thead>
+<tbody>
+{% for ex in extras %}
+<tr><td>{{ ex.emp_name }}</td><td><b>{{ "{:,.0f}".format(ex.amount or 0) }} ₽</b></td><td>{{ ex.comment or '—' }}</td></tr>
+{% endfor %}
+<tr class="total-row"><td>Итого:</td><td><b>{{ "{:,.0f}".format(extras|sum(attribute='amount')) }} ₽</b></td><td></td></tr>
+</tbody>
+</table>
+{% endif %}
+
+<div style="background:#f5f5f5;padding:12px;border-radius:6px;margin-bottom:20px">
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;text-align:center">
+    <div><div style="font-size:10px;color:#888">Цена</div><b>{{ "{:,.0f}".format(order.price_total or 0) }} ₽</b></div>
+    <div><div style="font-size:10px;color:#888">Оплачено</div><b style="color:#375623">{{ "{:,.0f}".format(total_paid) }} ₽</b></div>
+    <div><div style="font-size:10px;color:#888">Долг</div><b style="color:#c55a11">{{ "{:,.0f}".format((order.price_total or 0)-total_paid) }} ₽</b></div>
+  </div>
+</div>
+
+<div class="footer">
+  <span>SmartAkril | Заказ {{ order.number }}</span>
+  <span>Дата печати: {{ today }}</span>
+</div>
+</body>
+</html>

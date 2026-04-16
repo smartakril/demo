@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Заказ {{ order.number }}</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#f0f2f5;padding:16px;font-size:14px}
+.card{background:#fff;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.08);padding:16px;margin-bottom:14px}
+h1{color:#1f3864;font-size:20px;margin-bottom:4px}
+.sub{color:#888;font-size:13px;margin-bottom:16px}
+table{width:100%;border-collapse:collapse}
+th{background:#1f3864;color:#fff;padding:8px 10px;text-align:left;font-size:12px}
+td{padding:7px 10px;border-bottom:1px solid #eee;font-size:13px}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:bold}
+.info-row{display:flex;gap:20px;flex-wrap:wrap;margin-bottom:8px}
+.info-item{font-size:13px}
+.info-item span{color:#888}
+</style>
+</head>
+<body>
+<div class="card" style="text-align:center;padding:20px">
+  <div style="font-size:28px;margin-bottom:6px">🪨</div>
+  <h1>Заказ {{ order.number }}</h1>
+  <div class="sub">{{ order.client }} | {{ order.status }}</div>
+</div>
+
+<div class="card">
+  <div style="font-weight:bold;color:#1f3864;margin-bottom:10px">📋 Информация</div>
+  <div class="info-row">
+    <div class="info-item"><span>Дата:</span> <b>{{ order.created_date }}</b></div>
+    <div class="info-item"><span>Сдача:</span> <b>{{ order.agreed_date or '—' }}</b></div>
+    <div class="info-item"><span>Монтаж:</span> <b>{{ order.montage_date or '—' }}</b></div>
+  </div>
+  {% if order.address %}
+  <div class="info-item" style="margin-top:4px">📍 {{ order.address }}</div>
+  {% endif %}
+  {% if order.comment %}
+  <div style="margin-top:8px;padding:8px;background:#f8f9ff;border-radius:6px;font-size:13px">{{ order.comment }}</div>
+  {% endif %}
+</div>
+
+{% if order_mats %}
+<div class="card">
+  <div style="font-weight:bold;color:#1f3864;margin-bottom:10px">🪨 Материалы заказа</div>
+  <table>
+  <thead><tr><th>Артикул</th><th>Тип</th><th>Размер</th><th>Кол-во (листов)</th></tr></thead>
+  <tbody>
+  {% for m in order_mats %}
+  <tr>
+    <td><b>{{ m.article }}</b></td>
+    <td>{{ m.material_type }}</td>
+    <td>{{ m.slab_type or '—' }}</td>
+    <td><b>{{ "%.2f"|format(m.bought_qty or 0) }}</b></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if elements %}
+<div class="card">
+  <div style="font-weight:bold;color:#1f3864;margin-bottom:10px">🔧 Изделия</div>
+  <table>
+  <thead><tr><th>Материал</th><th>Изделие</th><th>Артикул</th><th>Листов</th><th>Изготовитель</th><th>Установщик</th><th>Замерщик</th><th>Помощники</th></tr></thead>
+  <tbody>
+  {% for el in elements %}
+  <tr>
+    <td><b>{{ el.material }}</b></td>
+    <td>{{ el.product_type }}{% if el.sink_type %} ({{ el.sink_type }}){% endif %}</td>
+    <td style="color:#555">{{ el.article or '—' }}</td>
+    <td>
+      {% if el.sheets_qty and el.sheets_qty > 0 %}{{ "%.2f"|format(el.sheets_qty) }}л{% endif %}
+      {% if el.from_leftover_mm and el.from_leftover_mm > 0 %} +{{ el.from_leftover_mm }}мм{% endif %}
+    </td>
+    <td>{{ el.maker_name or '—' }}</td>
+    <td>{{ el.installer_name or '—' }}</td>
+    <td>{{ el.measurer_name or '—' }}</td>
+    <td style="color:#666;font-size:12px">{{ hmap.get(el.id,[])|join(', ') or '—' }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+  </table>
+</div>
+{% endif %}
+
+<div style="text-align:center;color:#aaa;font-size:12px;margin-top:20px">
+  SmartAkril — информация для работников
+</div>
+</body>
+</html>

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="sh">
+  <div class="page-title">⚙️ Настройки</div>
+  <div style="display:flex;gap:8px">
+    <form method="POST" action="/backup/email" style="display:inline">
+      <button type="submit" class="btn btn-p">📧 Отправить копию на email</button>
+    </form>
+    <a href="/backup" class="btn btn-s">💾 Скачать резервную копию</a>
+  </div>
+</div>
+
+{% if msg %}
+<div class="alert {% if msg_type=='success' %}alert-s{% else %}alert-d{% endif %}">{{ msg }}</div>
+{% endif %}
+
+<div class="card" style="background:{% if mail_configured %}#f0fff4{% else %}#fff8e1{% endif %};border:1px solid {% if mail_configured %}#c8e6c9{% else %}#ffd54f{% endif %}">
+  {% if mail_configured %}
+  ✅ <b>Email резервная копия настроена</b> — отправляется ежедневно в 02:00 на <b>{{ mail_to }}</b>
+  {% else %}
+  ⚠️ <b>Email резервная копия не настроена.</b> Добавьте в Railway → Settings → Variables:<br>
+  <code style="display:block;margin:8px 0;padding:8px;background:#fff;border-radius:4px;font-size:12px">
+    MAIL_FROM = ваш_gmail@gmail.com<br>
+    MAIL_PASS = пароль_приложения_16_символов<br>
+    MAIL_TO = получатель@email.com
+  </code>
+  <small>Пароль приложения Gmail: myaccount.google.com → Безопасность → Пароли приложений</small>
+  {% endif %}
+</div>
+
+<div class="card">
+<div class="card-title">💰 Тарифы и ставки</div>
+<form method="POST">
+{% for s in rate_settings %}
+<div class="fg" style="display:flex;align-items:center;gap:16px;padding:6px 0;border-bottom:1px solid #f0f0f0;max-width:700px">
+  <label style="flex:1;font-size:13px;color:#444">{{ labels.get(s.key, s.key) }}</label>
+  <input type="number" name="{{ s.key }}" value="{{ s.value|int if s.value == s.value|int else s.value }}" step="any" style="width:140px;margin-top:0">
+</div>
+{% endfor %}
+<button type="submit" class="btn btn-p" style="margin-top:16px">💾 Сохранить тарифы</button>
+</form>
+</div>
+
+<div class="card">
+<div class="card-title">🔗 Ссылки для работников (без пароля)</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+{% for s in rate_settings %}{% endfor %}
+</div>
+<p style="font-size:13px;color:#666">Ссылки для просмотра зарплаты находятся на странице <a href="/salary" style="color:#2e75b6">Зарплата</a> внизу.</p>
+</div>
+
+{% endblock %}
